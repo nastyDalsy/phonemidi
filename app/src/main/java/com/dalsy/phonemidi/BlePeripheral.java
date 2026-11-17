@@ -53,6 +53,9 @@ public class BlePeripheral {
     private int pending = 0;
     private int mtu = 23;
 
+    /** Complete MIDI messages written to us by the connected computer. */
+    public volatile java.util.function.Consumer<byte[]> onIn;
+
     public volatile boolean running = false;
     public volatile String status = "off";
 
@@ -252,7 +255,8 @@ public class BlePeripheral {
         public void onCharacteristicWriteRequest(BluetoothDevice dev, int id,
                                                  BluetoothGattCharacteristic c, boolean prep,
                                                  boolean resp, int offset, byte[] value) {
-            // Incoming MIDI from the central is ignored.
+            // MIDI the computer sends us (e.g. the keyboard of a synth plugged into it)
+            parseIncoming(value);
             if (resp && server != null)
                 server.sendResponse(dev, id, BluetoothGatt.GATT_SUCCESS, offset, value);
         }
@@ -294,6 +298,25 @@ public class BlePeripheral {
             pump();
         }
     };
+
+    /** BLE-MIDI packet (header, then timestamp + message pairs, running status allowed) -> messages. */
+    private void parseIncoming(byte[] v) {
+        java.util.function.Consumer<byte[]> cb = onIn;
+        if (cb == null || v == null) return;
+        int i = 1, status = 0;
+        while (i < v.length) {
+            if ((v[i] & 0x80) != 0) i++;                 // timestamp
+            if (i >= v.length) break;
+            if ((v[i] & 0x80) != 0) status = v[i++] & 0xFF;
+            if (status == 0 || status >= 0xF0) { i++; continue; }
+            int need = ((status & 0xF0) == 0xC0 || (status & 0xF0) == 0xD0) ? 1 : 2;
+            byte[] m = new byte[need + 1];
+            m[0] = (byte) status;
+            int k = 0;
+            while (k < need && i < v.length && (v[i] & 0x80) == 0) m[++k] = v[i++];
+            if (k == need) cb.accept(m);
+        }
+    }
 
     /** Queue one raw MIDI message (3 bytes or fewer) for sending. */
     public void send(byte[] msg) {

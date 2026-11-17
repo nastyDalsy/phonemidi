@@ -1,0 +1,1304 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0c12">
+<title>PhoneMIDI Manos</title>
+<style>
+  :root {
+    --bg: #0b0c12; --bg2: #11131c; --glass: rgba(255,255,255,.035); --glass2: rgba(255,255,255,.06);
+    --line: rgba(255,255,255,.08); --line2: rgba(255,255,255,.14);
+    --text: #f4f4f8; --muted: #9a9cb2; --dim: #6b6d82;
+    --mint: #7ce0b0; --mint-d: #1f4a3a; --amber: #ffb020; --violet: #a78bfa; --rose: #ff7a9a; --sky: #6cc6ff;
+    --bad: #ff8a80; --r: 16px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; color: var(--text); background: var(--bg);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { min-height: 100vh;
+    background: radial-gradient(1200px 600px at 10% -10%, rgba(124,224,176,.10), transparent 60%),
+                radial-gradient(900px 500px at 110% 0%, rgba(167,139,250,.10), transparent 55%), var(--bg); }
+
+  header { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+    padding: 12px 18px; background: rgba(11,12,18,.75); backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
+  .brand { display: flex; align-items: center; gap: 10px; margin-right: auto; }
+  .logo { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; font-size: 17px;
+    background: linear-gradient(135deg, var(--mint), var(--violet)); color: #0b0c12; box-shadow: 0 4px 18px rgba(124,224,176,.35); }
+  .brand h1 { font-size: 17px; margin: 0; font-weight: 700; letter-spacing: .2px; }
+  .brand h1 span { color: var(--muted); font-weight: 500; }
+  .chip { font-size: 12.5px; color: var(--muted); background: var(--glass); border: 1px solid var(--line);
+    padding: 4px 11px 4px 9px; border-radius: 99px; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+  .chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--dim); }
+  .chip.ok { color: var(--text); } .chip.ok::before { background: var(--mint); box-shadow: 0 0 8px var(--mint); }
+  .chip.bad { color: var(--bad); } .chip.bad::before { background: var(--bad); }
+
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 390px; gap: 18px; padding: 18px; align-items: start; }
+  @media (max-width: 980px) { main { grid-template-columns: 1fr; padding: 12px; gap: 12px; } }
+
+  .stage { position: relative; background: #000; border-radius: 22px; overflow: hidden; aspect-ratio: 16 / 9;
+    border: 1px solid var(--line2); box-shadow: 0 20px 60px rgba(0,0,0,.55), 0 0 0 1px rgba(124,224,176,.05) inset; }
+  canvas#view { width: 100%; height: 100%; display: block; }
+  .hud { position: absolute; left: 14px; top: 12px; font: 11.5px ui-monospace, SFMono-Regular, monospace; color: #e8e8f0;
+    background: rgba(0,0,0,.45); backdrop-filter: blur(6px); padding: 4px 9px; border-radius: 8px; border: 1px solid var(--line); }
+  .bignote { position: absolute; right: 16px; top: 10px; font-size: clamp(26px, 4.4vw, 52px); font-weight: 800;
+    letter-spacing: -.5px; color: rgba(255,255,255,.55); text-shadow: 0 2px 14px rgba(0,0,0,.8); transition: color .08s; }
+  .bignote.on { color: var(--mint); text-shadow: 0 0 24px rgba(124,224,176,.55), 0 2px 14px rgba(0,0,0,.8); }
+  .start { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 20px;
+    background: radial-gradient(600px 300px at 50% 40%, rgba(124,224,176,.12), transparent 70%), rgba(9,10,15,.94); }
+  .start h2 { margin: 0; font-size: clamp(20px, 3vw, 28px); letter-spacing: -.3px; }
+  .start p { color: var(--muted); max-width: 540px; margin: 10px auto 20px; }
+  .hint { color: var(--muted); font-size: 13.5px; margin: 12px 4px 0; line-height: 1.5; }
+  .hint b { color: var(--text); font-weight: 600; }
+
+  button { font: inherit; color: var(--text); background: var(--glass2); border: 1px solid var(--line);
+    border-radius: 12px; padding: 9px 12px; cursor: pointer; transition: background .12s, border-color .12s, transform .06s; }
+  button:hover { border-color: var(--line2); background: rgba(255,255,255,.09); }
+  button:active { transform: scale(.98); }
+  button.primary { background: linear-gradient(135deg, var(--mint), #5fd0c8); color: #07261a; border: 0; font-weight: 700;
+    padding: 13px 28px; font-size: 17px; box-shadow: 0 8px 28px rgba(124,224,176,.35); }
+  button.big { font-weight: 650; padding: 12px; }
+  button.go { background: linear-gradient(135deg, rgba(124,224,176,.22), rgba(124,224,176,.08)); border-color: rgba(124,224,176,.4); }
+
+  aside { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .tabs { position: sticky; top: 62px; z-index: 4; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px;
+    background: rgba(17,19,28,.85); backdrop-filter: blur(12px); border: 1px solid var(--line); border-radius: 14px; }
+  .tabs button { border: 0; background: transparent; padding: 8px 4px; font-size: 13.5px; color: var(--muted); border-radius: 10px; }
+  .tabs button.sel { background: var(--glass2); color: var(--text); box-shadow: 0 0 0 1px var(--line2) inset; }
+  .tabs button .badge { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--amber); margin-left: 5px; vertical-align: middle; }
+  .pane { display: none; flex-direction: column; gap: 12px; }
+  .pane.show { display: flex; }
+
+  .card { background: var(--glass); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 15px; }
+  .card h2 { font-size: 11.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; font-weight: 650; }
+  .card h3 { font-size: 13px; color: var(--text); margin: 14px 0 4px; font-weight: 650; }
+  label { display: block; font-size: 12.5px; color: var(--muted); margin: 10px 0 4px; }
+  label span { color: var(--text); }
+  select, input[type=number] { width: 100%; font: inherit; font-size: 14px; color: var(--text); background: rgba(0,0,0,.25);
+    border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; appearance: none;
+    background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+    background-position: calc(100% - 15px) 52%, calc(100% - 10px) 52%; background-size: 5px 5px; background-repeat: no-repeat; }
+  input[type=number] { background-image: none; }
+  select:focus, input:focus { outline: 2px solid rgba(124,224,176,.35); outline-offset: 1px; }
+  input[type=range] { width: 100%; accent-color: var(--mint); height: 22px; }
+  .row { display: flex; gap: 8px; }
+  .row > * { flex: 1; min-width: 0; }
+
+  .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; }
+  .tiles.three { grid-template-columns: repeat(3, 1fr); }
+  .tiles button { text-align: left; padding: 10px 11px; min-height: 52px; border-radius: 13px; }
+  .tiles button .ic { display: block; font-size: 20px; line-height: 1; margin-bottom: 5px; }
+  .tiles button small { display: block; color: var(--muted); font-size: 11.5px; line-height: 1.3; margin-top: 2px; }
+  .tiles button.sel { border-color: rgba(124,224,176,.55); background: linear-gradient(160deg, rgba(124,224,176,.18), rgba(124,224,176,.04));
+    box-shadow: 0 0 0 1px rgba(124,224,176,.25) inset; }
+  .tiles button .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+  .m-pro { background: var(--mint); } .m-chords { background: var(--sky); } .m-harp { background: var(--violet); }
+  .m-theremin { background: var(--rose); } .m-omni { background: var(--amber); } .m-hex { background: #5fd0c8; } .m-expr { background: #c0c3d6; }
+
+  .help { color: var(--muted); font-size: 13px; margin: 10px 0 0; line-height: 1.5; }
+  .help b { color: var(--text); }
+  .check { display: flex; align-items: center; gap: 9px; color: var(--text); font-size: 14px; margin: 10px 0 0; }
+  .check input, .part input[type=checkbox] { accent-color: var(--mint); width: 17px; height: 17px; flex: none; }
+  .part { display: grid; grid-template-columns: auto 1fr 96px; gap: 10px; align-items: center; padding: 7px 0; font-size: 14px;
+    border-top: 1px solid var(--line); }
+  .part:first-of-type { border-top: 0; }
+  .ccline { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; margin-top: 10px; font-size: 14px; }
+  .ccline select { grid-column: 2; }
+  .transport { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; align-items: stretch; }
+  .transport #play { font-weight: 700; font-size: 15px; }
+  .transport #play.on { background: linear-gradient(135deg, rgba(255,176,32,.3), rgba(255,176,32,.1)); border-color: rgba(255,176,32,.6); }
+  .note { border-radius: 12px; padding: 10px 12px; font-size: 13px; line-height: 1.5; color: #d9dbe8;
+    background: linear-gradient(160deg, rgba(255,176,32,.12), rgba(255,176,32,.03)); border: 1px solid rgba(255,176,32,.25); }
+  .note b { color: #ffd27a; }
+  .tip { color: var(--dim); font-size: 12.5px; padding: 0 18px 24px; }
+  @media (max-width: 640px) {
+    header { position: static; padding: 10px 12px; gap: 6px; }
+    .brand { width: 100%; }
+    .chip { font-size: 11px; padding: 3px 9px 3px 7px; }
+    .tabs { top: 0; }
+    .tiles button { min-height: 48px; padding: 9px 10px; }
+  }
+  .tip b { color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="logo">✋</div><h1>PhoneMIDI <span>· Manos</span></h1></div>
+  <span class="chip" id="chipCam">Cámara</span>
+  <span class="chip" id="chipDet">Detector</span>
+  <span class="chip" id="chipMidi">MIDI</span>
+</header>
+
+<main>
+  <section>
+    <div class="stage" id="stage">
+      <canvas id="view"></canvas>
+      <div class="hud" id="hud"></div>
+      <div class="bignote" id="bignote"></div>
+      <div class="start" id="start">
+        <div>
+          <h2>Toca con las manos frente a la cámara</h2>
+          <p>Conecta el FM-1 al ordenador con un cable USB-C y abre esta página en Chrome o Edge.
+            Al empezar, el navegador te pedirá permiso para la cámara y para MIDI.</p>
+          <button class="primary" id="go">Empezar</button>
+          <p id="startErr" style="color:var(--bad)"></p>
+        </div>
+      </div>
+    </div>
+    <p class="hint" id="modeHelp"></p>
+  </section>
+
+  <aside>
+    <div class="tabs" id="tabs">
+      <button data-tab="play" class="sel">🎹 Tocar</button>
+      <button data-tab="rhythm">🥁 Ritmo</button>
+      <button data-tab="sound">🎚 Sonido</button>
+      <button data-tab="midi">🔌 MIDI</button>
+    </div>
+
+    <!-- ===================== TOCAR ===================== -->
+    <div class="pane show" data-pane="play">
+      <div class="card">
+        <h2>Presets · estilos</h2>
+        <div class="tiles" id="presets"></div>
+      </div>
+      <div class="card">
+        <h2>Modo</h2>
+        <div class="tiles" id="modes"></div>
+        <div id="hexOpts" style="display:none">
+          <label for="hexLayout">Distribución de los hexágonos</label>
+          <select id="hexLayout"></select>
+          <label for="hexRows">Tamaño · <span id="hexRowsV"></span></label>
+          <input type="range" id="hexRows" min="3" max="9" value="5">
+        </div>
+        <div id="omniOpts" style="display:none">
+          <label for="omniRows">Filas de acordes</label>
+          <select id="omniRows"></select>
+          <div class="row">
+            <div><label for="hold">El acorde…</label>
+              <select id="hold"><option value="pinch">suena mientras haces pinza</option><option value="latch">se queda (latch)</option></select></div>
+            <div><label for="sustain">Sustain de cuerdas</label>
+              <select id="sustain"><option value="250">Corto</option><option value="900">Medio</option><option value="2500">Largo</option><option value="6000">Muy largo</option></select></div>
+          </div>
+          <label for="strings">Cuerdas en la placa · <span id="stringsV"></span></label>
+          <input type="range" id="strings" min="8" max="24" value="13">
+          <p class="help">El ritmo, el bajo, el arpegiador y el auto-rasgueo están en la pestaña <b>🥁 Ritmo</b>.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================== RITMO ===================== -->
+    <div class="pane" data-pane="rhythm">
+      <div class="card">
+        <h2>Ritmo · Omnichord</h2>
+        <div class="transport">
+          <button id="play" class="big">▶ Ritmo</button>
+          <select id="pattern"></select>
+        </div>
+        <label for="bpm">Tempo · <span id="bpmV"></span></label>
+        <input type="range" id="bpm" min="50" max="200" value="100">
+        <label class="check"><input type="checkbox" id="sync" checked> Arranque sincronizado (empieza al elegir el primer acorde)</label>
+        <label class="check"><input type="checkbox" id="clockOut"> Enviar reloj MIDI (Skiff / Ableton siguen este tempo)</label>
+        <p class="help">Espacio = empezar / parar.</p>
+      </div>
+      <div class="card">
+        <h2>Partes</h2>
+        <div class="part"><input type="checkbox" id="pad" checked><span>Pad (acorde sostenido)</span><input type="range" id="lvPad" min="0" max="127" value="70" title="Nivel"></div>
+        <div class="part"><input type="checkbox" id="partBass" checked><span>Bajo automático</span><input type="range" id="lvBass" min="0" max="127" value="100" title="Nivel"></div>
+        <div class="part"><input type="checkbox" id="partChord"><span>Acordes rítmicos</span><input type="range" id="lvChord" min="0" max="127" value="80" title="Nivel"></div>
+        <div class="part"><input type="checkbox" id="partArp"><span>Arpegiador</span><input type="range" id="lvArp" min="0" max="127" value="90" title="Nivel"></div>
+        <div class="part"><input type="checkbox" id="partStrum"><span>Auto-rasgueo</span><input type="range" id="lvStrum" min="0" max="127" value="85" title="Nivel"></div>
+        <div class="part"><input type="checkbox" id="partDrums"><span>Batería</span><input type="range" id="lvDrums" min="0" max="127" value="100" title="Nivel"></div>
+      </div>
+      <div class="card">
+        <h2>Arpegiador</h2>
+        <div class="row">
+          <div><label for="arpPat">Patrón</label><select id="arpPat">
+            <option value="up">Arriba</option><option value="down">Abajo</option><option value="updown">Arriba y abajo</option>
+            <option value="random">Aleatorio</option><option value="thumb">Alberti</option></select></div>
+          <div><label for="arpRate">Velocidad</label><select id="arpRate">
+            <option value="1">Negras</option><option value="2">Corcheas</option><option value="3">Tresillos</option>
+            <option value="4">Semicorcheas</option><option value="6">Seisillos</option></select></div>
+          <div style="flex:.7"><label for="arpOct">Octavas</label><select id="arpOct"><option>1</option><option>2</option><option>3</option></select></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================== SONIDO ===================== -->
+    <div class="pane" data-pane="sound">
+      <div class="card">
+        <h2>Notas</h2>
+        <div class="row">
+          <div><label for="scale">Escala</label><select id="scale"></select></div>
+          <div><label for="root">Tono</label><select id="root"></select></div>
+        </div>
+        <div class="row">
+          <div><label for="reg">Registro</label><select id="reg"></select></div>
+          <div><label for="oct">Octavas</label><select id="oct"></select></div>
+        </div>
+        <label for="hand">Mano que toca</label>
+        <select id="hand"><option value="right">Derecha (la de la derecha de la pantalla)</option><option value="left">Izquierda</option></select>
+      </div>
+      <div class="card">
+        <h2>Expresión</h2>
+        <label class="check"><input type="checkbox" id="bendOn" checked> Girar la muñeca dobla la nota (pitch bend)</label>
+        <label for="bendDeg">Giro para doblar al máximo · <span id="bendDegV"></span></label>
+        <input type="range" id="bendDeg" min="15" max="80" value="45">
+        <div class="ccline"><input type="checkbox" id="ccAOn" checked><span>Abrir la mano / altura controla…</span><select id="ccA"></select></div>
+        <div class="ccline"><input type="checkbox" id="ccBOn" checked><span>La otra mano (altura) controla…</span><select id="ccB"></select></div>
+      </div>
+      <div class="card">
+        <h2>Respuesta</h2>
+        <label for="smooth">Suavizado · <span id="smoothV"></span></label>
+        <input type="range" id="smooth" min="0" max="100" value="25">
+        <label for="pinch">Pinza · <span id="pinchV"></span></label>
+        <input type="range" id="pinch" min="20" max="60" value="35">
+        <label for="width">Ancho de la zona de notas · <span id="widthV"></span></label>
+        <input type="range" id="width" min="40" max="100" value="76">
+      </div>
+    </div>
+
+    <!-- ===================== MIDI ===================== -->
+    <div class="pane" data-pane="midi">
+      <div class="card">
+        <h2>Sintetizador</h2>
+        <select id="synth"></select>
+        <div id="skiffInfo" class="note" style="margin-top:10px;display:none">
+          <b>FM-1 con Skiff.</b> Cada pista escucha su canal: en el FM-1 pon <b>MENU › MIDI IN = CH1-6</b>.
+          Reparto: <b>T1</b> cuerdas y melodía · <b>T2</b> pad y acordes · <b>T3</b> bajo · <b>T4</b> arpegio ·
+          <b>T6</b> batería (motor DRUM o DRUM-X). Conecta con <b>cable USB-C</b>: Skiff no documenta MIDI por Bluetooth.
+          Para que su secuenciador siga tu tempo: activa “Enviar reloj MIDI” en 🥁 Ritmo y pon <b>MENU › MIDI CLOCK = USB</b>.
+          <div class="row" style="margin-top:10px">
+            <button id="noGlide">Quitar glide T1–T6</button>
+            <button id="levels">Volumen pistas al 80%</button>
+          </div>
+        </div>
+      </div>
+      <div class="card" id="bleCard">
+        <h2>Bluetooth</h2>
+        <div class="row">
+          <button id="bleGo" class="go">🔵 Conectar por Bluetooth</button>
+          <button id="bleAll" style="flex:.7">Buscar todos</button>
+        </div>
+        <p class="help" id="bleState">Sin cable: conecta el FM-1 (o cualquier sinte BLE MIDI) directamente. Enciende su Bluetooth y
+          <b>no lo emparejes</b> en los ajustes del sistema. Funciona en Chrome y Edge (Windows, Mac, Android).</p>
+      </div>
+      <div class="card">
+        <h2>Salida MIDI</h2>
+        <select id="out"></select>
+        <div class="row" style="margin-top:2px">
+          <div><label for="ch">Canal (melodía)</label><select id="ch"></select></div>
+          <div><label for="vel">Fuerza · velocity</label><input type="range" id="vel" min="20" max="127" value="100"></div>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <button id="test" class="go">♪ Probar nota</button>
+          <button id="panic">⏹ Pánico</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Canales por parte</h2>
+        <div class="row">
+          <div><label for="chStrum">Cuerdas</label><select id="chStrum"></select></div>
+          <div><label for="chPad">Pad / acordes</label><select id="chPad"></select></div>
+          <div><label for="chBass">Bajo</label><select id="chBass"></select></div>
+        </div>
+        <div class="row">
+          <div><label for="chArp">Arpegio</label><select id="chArp"></select></div>
+          <div><label for="chDrum">Batería</label><select id="chDrum"></select></div>
+          <div></div>
+        </div>
+        <p class="help">Con un solo sonido, deja todo en el mismo canal. Si el sonido tiene glide o es monofónico, las notas se ligarán.</p>
+      </div>
+      <div class="card">
+        <h2>Ableton / DAW</h2>
+        <p class="help" style="margin-top:0">Elige la salida virtual (Mac: “Controlador IAC”; Windows: loopMIDI). Para mapear:
+          en Ableton pulsa <b>Cmd/Ctrl+M</b>, haz clic en un parámetro y pulsa aquí el control que quieres enviar solo.</p>
+        <div class="tiles" id="learn" style="margin-top:10px">
+          <button data-learn="A">Aprender control 1</button>
+          <button data-learn="B">Aprender control 2</button>
+          <button data-learn="PB">Aprender pitch bend</button>
+          <button data-learn="">Tocar normal</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+</main>
+<p class="tip"><b>Consejos:</b> buena luz de frente, la mano a 40–80 cm de la cámara, fondo sin otras manos.
+  Si el detector muestra “CPU”, cierra otras pestañas o activa la aceleración por hardware del navegador.</p>
+
+<script type="module">
+const params = new URLSearchParams(location.search);
+const MP = params.get('mp') || 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const MODEL = params.get('model') ||
+  'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+
+// ---------------------------------------------------------------- music data
+const SCALES = [
+  ['Pentatónica mayor', [0, 2, 4, 7, 9]], ['Pentatónica menor', [0, 3, 5, 7, 10]],
+  ['Mayor', [0, 2, 4, 5, 7, 9, 11]], ['Menor natural', [0, 2, 3, 5, 7, 8, 10]],
+  ['Dórica', [0, 2, 3, 5, 7, 9, 10]], ['Frigia', [0, 1, 3, 5, 7, 8, 10]],
+  ['Menor armónica', [0, 2, 3, 5, 7, 8, 11]], ['Blues', [0, 3, 5, 6, 7, 10]],
+  ['Tonos enteros', [0, 2, 4, 6, 8, 10]], ['Cromática', [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]],
+  ['Lidia', [0, 2, 4, 6, 7, 9, 11]], ['Mixolidia', [0, 2, 4, 5, 7, 9, 10]],
+  ['Hirajoshi (japonesa)', [0, 2, 3, 7, 8]], ['Árabe (doble armónica)', [0, 1, 4, 5, 7, 8, 11]]];
+const ROOTS = ['Do', 'Do#', 'Re', 'Re#', 'Mi', 'Fa', 'Fa#', 'Sol', 'Sol#', 'La', 'La#', 'Si'];
+const REGS = [['Grave', 36], ['Medio', 48], ['Agudo', 60], ['Muy agudo', 72]];
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
+const MODES = {
+  pro: ['Mano Pro', 'Mueve la mano a los lados para elegir la nota y junta pulgar e índice (pinza) para tocarla. Con la pinza cerrada, desliza para ligar notas. Gira la muñeca para doblar. Abre la mano para más brillo; sube la otra mano para vibrato.'],
+  chords: ['Acordes', 'Levanta 1 a 5 dedos: acordes I a V de la escala. El puño calla. Sube o baja la mano para el brillo; la otra mano da vibrato.'],
+  harp: ['Arpa de aire', 'Pasa la mano de lado a lado: cada franja suena una nota. Más rápido = más fuerte. Gira la muñeca para doblar.'],
+  theremin: ['Theremin', 'Mientras se vea la mano suena una nota que sigue su posición (dentro de la escala). La altura da brillo, la otra mano vibrato. Cierra el puño para callar.'],
+  omni: ['Omnichord', 'Mano izquierda: índice sobre un acorde + pinza para elegirlo (en latch se queda sonando; un puño lo calla). Mano derecha: pasa el índice por la placa para rasguear, más rápido = más fuerte. Ritmo, bajo, acordes rítmicos, arpegiador y auto-rasgueo siguen al acorde; con arranque sincronizado empiezan al elegir el primer acorde. Espacio = empezar/parar.'],
+  hex: ['Hexágonos', 'Cada hexágono es una nota. Pon el índice encima y junta pulgar e índice para tocarla; desliza con la pinza cerrada para pasar de nota en nota. Pulgar + dedo medio toca el acorde de esa nota. Cada mano toca su propia voz.'],
+  expr: ['Expresión', 'Sin notas: tú tocas el sintetizador y la mano lo moldea. Girar la muñeca dobla, abrir la mano da brillo, la altura da vibrato.'],
+};
+const BONES = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],
+  [9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+
+const $ = (id) => document.getElementById(id);
+const clamp01 = (x) => x < 0 ? 0 : (x > 1 ? 1 : x);
+const noteName = (n) => n < 0 ? '–' : ROOTS[n % 12] + (Math.floor(n / 12) - 1);
+
+// ---------------------------------------------------------------- settings
+const S = { mode: 'pro', out: 'all', ch: 0, vel: 100, scale: 0, root: 0, reg: 1, oct: 2, hand: 'right',
+  smooth: 25, pinch: 35, width: 76, bendOn: true, bendDeg: 45, ccAOn: true, ccA: 74, ccBOn: true, ccB: 1,
+  hexLayout: 'harm', hexRows: 5, pad: true, strings: 13,
+  omniRows: 'clasico', hold: 'pinch', sustain: 900, pattern: 'pop', bpm: 100, sync: true,
+  partBass: true, partChord: false, partArp: false, partStrum: false, partDrums: false,
+  lvPad: 70, lvBass: 100, lvChord: 80, lvArp: 90, lvStrum: 85, lvDrums: 100,
+  arpPat: 'up', arpRate: 2, arpOct: 1, chStrum: 0, chPad: 0, chBass: 0, chArp: 0, chDrum: 9,
+  synth: 'skiff', clockOut: false, tab: 'play' };
+let savedS = {};
+try { savedS = JSON.parse(localStorage.getItem('pm-manos') || '{}'); } catch (e) { /* private mode */ }
+Object.assign(S, savedS);
+const save = () => { try { localStorage.setItem('pm-manos', JSON.stringify(S)); } catch (e) { /* ignore */ } };
+
+function fill(sel, items, val) {
+  sel.innerHTML = '';
+  items.forEach(([label, v]) => { const o = document.createElement('option'); o.textContent = label; o.value = v; sel.appendChild(o); });
+  sel.value = String(val);
+}
+fill($('ch'), Array.from({ length: 16 }, (_, i) => ['Canal ' + (i + 1), i]), S.ch);
+fill($('scale'), SCALES.map((s, i) => [s[0], i]), S.scale);
+fill($('root'), ROOTS.map((r, i) => [r, i]), S.root);
+fill($('reg'), REGS.map((r, i) => [r[0], i]), S.reg);
+fill($('oct'), [1, 2, 3, 4].map((o) => [String(o), o]), S.oct);
+$('hand').value = S.hand;
+const HEX_LAYOUTS = {
+  harm: ['Tabla armónica · los acordes son triángulos', 1, -3, 'semi'],
+  wicki: ['Wicki-Hayden · cómoda para melodías', 2, -5, 'semi'],
+  deg: ['Solo notas de la escala', 1, -3, 'deg'],
+};
+fill($('hexLayout'), Object.entries(HEX_LAYOUTS).map(([k, v]) => [v[0], k]), S.hexLayout);
+const QUAL = {
+  M: ['', [0, 4, 7]], m: ['m', [0, 3, 7]], 7: ['7', [0, 4, 7, 10]], maj7: ['maj7', [0, 4, 7, 11]],
+  m7: ['m7', [0, 3, 7, 10]], sus4: ['sus4', [0, 5, 7]], add9: ['add9', [0, 4, 7, 14]], dim: ['dim', [0, 3, 6]],
+  aug: ['aug', [0, 4, 8]], m9: ['m9', [0, 3, 7, 10, 14]], 6: ['6', [0, 4, 7, 9]] };
+const ROWSETS = {
+  clasico: ['Clásico Omnichord · Mayor / menor / 7ª', ['M', 'm', '7']],
+  jazz: ['Jazz · maj7 / m7 / 7', ['maj7', 'm7', '7']],
+  color: ['Color · sus4 / add9 / dim', ['sus4', 'add9', 'dim']],
+  soul: ['Soul · 6 / m9 / aug', ['6', 'm9', 'aug']] };
+fill($('omniRows'), Object.entries(ROWSETS).map(([k, v]) => [v[0], k]), S.omniRows);
+// Drum/bass/chord patterns on a 16th grid. Drums: GM notes. Bass: R root, F fifth, O octave, A root/fifth by bar.
+const PATTERNS = {
+  pop: ['Pop', 16, 0, { 36: 'x.....x.x.......', 38: '....x.......x...', 42: 'x.x.x.x.x.x.x.x.' }, 'R.....R.F.......', 'x.....x...x.....'],
+  rock: ['Rock', 16, 0, { 36: 'x.......x.x.....', 38: '....x.......x...', 42: 'x.x.x.x.x.x.x.x.' }, 'R.R.R.R.R.R.R.R.', 'x.......x.......'],
+  balada: ['Balada', 16, 0, { 36: 'x.........x.....', 38: '....x.......x...', 42: 'x...x...x...x...' }, 'R.......F.......', 'x.......x.......'],
+  vals: ['Vals (3/4)', 12, 0, { 36: 'x...........', 38: '....x...x...', 42: 'x...x...x...' }, 'A...........', '....x...x...'],
+  swing: ['Swing', 16, 0.33, { 51: 'x...x.x.x...x.x.', 44: '....x.......x...', 36: 'x...........x...' }, 'R...F...O...F...', '....x.......x...'],
+  bossa: ['Bossa nova', 16, 0, { 36: 'x..xx..xx..xx..x', 37: 'x..x..x...x..x..', 42: 'x.x.x.x.x.x.x.x.' }, 'R..F....R..F....', '..x..x....x..x..'],
+  disco: ['Disco', 16, 0, { 36: 'x...x...x...x...', 38: '....x.......x...', 46: '..x...x...x...x.', 42: 'x...x...x...x...' }, 'R.O.R.O.R.O.R.O.', '..x...x...x...x.'],
+  reggae: ['Reggae', 16, 0, { 36: '........x.......', 37: '........x.......', 42: 'x.x.x.x.x.x.x.x.' }, 'R.....R.F.......', '..x...x...x...x.'],
+  shuffle: ['Shuffle', 16, 0.33, { 36: 'x.......x.......', 38: '....x.......x...', 42: 'x.x.x.x.x.x.x.x.' }, 'R.R.F.F.O.O.F.F.', 'x...x...x...x...'],
+  latin: ['Latino', 16, 0, { 36: 'x...x...x...x...', 75: 'x..x..x...x.x...', 56: 'x.x.x.x.x.x.x.x.' }, 'R..R..F.R..R..F.', 'x..x..x...x.x...'] };
+fill($('pattern'), Object.entries(PATTERNS).map(([k, v]) => [v[0], k]), S.pattern);
+// Named controls (Skiff's CC map; most synths and Ableton follow the same numbers)
+const CC_NAMES = { 74: 'Brillo / cutoff', 71: 'Resonancia', 1: 'Mod wheel (vibrato)', 11: 'Expresión', 7: 'Volumen de pista',
+  10: 'Panorama', 5: 'Glide', 73: 'Ataque', 75: 'Decay', 72: 'Release', 91: 'Reverb', 93: 'Chorus', 94: 'Delay' };
+const ccOptions = [...Object.entries(CC_NAMES).map(([n, name]) => [`${name} · CC ${n}`, Number(n)]),
+  ...Array.from({ length: 128 }, (_, n) => n).filter((n) => !CC_NAMES[n]).map((n) => [`CC ${n}`, n])];
+fill($('ccA'), ccOptions, S.ccA);
+fill($('ccB'), ccOptions, S.ccB);
+const SYNTHS = {
+  skiff: ['M-VAVE FM-1 con Skiff (6 pistas)', { ch: 0, chStrum: 0, chPad: 1, chBass: 2, chArp: 3, chDrum: 5 }],
+  fm1: ['M-VAVE FM-1 (firmware oficial)', { ch: 0, chStrum: 0, chPad: 0, chBass: 0, chArp: 0, chDrum: 9 }],
+  generic: ['Ableton / otro sintetizador (GM)', { ch: 0, chStrum: 0, chPad: 1, chBass: 2, chArp: 3, chDrum: 9 }] };
+fill($('synth'), Object.entries(SYNTHS).map(([k, v]) => [v[0], k]), S.synth);
+if (!('synth' in savedS)) Object.assign(S, SYNTHS[S.synth][1]); // first time: set the channels for Skiff
+const CH_KEYS = ['chStrum', 'chPad', 'chBass', 'chArp', 'chDrum'];
+for (const k of CH_KEYS) fill($(k), Array.from({ length: 16 }, (_, i) => ['Canal ' + (i + 1), i]), S[k]);
+const NUM_KEYS = ['vel', 'smooth', 'pinch', 'width', 'bendDeg', 'ccA', 'ccB', 'hexRows', 'strings', 'sustain', 'bpm',
+  'lvPad', 'lvBass', 'lvChord', 'lvArp', 'lvStrum', 'lvDrums', 'arpRate', 'arpOct', ...CH_KEYS];
+const BOOL_KEYS = ['bendOn', 'ccAOn', 'ccBOn', 'pad', 'sync', 'partBass', 'partChord', 'partArp', 'partStrum', 'partDrums', 'clockOut'];
+const STR_KEYS = ['omniRows', 'hold', 'pattern', 'arpPat', 'synth'];
+function syncUI() {
+  for (const k of ['ch', 'scale', 'root', 'reg', 'oct', 'hand', 'hexLayout', ...STR_KEYS]) $(k).value = String(S[k]);
+  for (const k of NUM_KEYS) $(k).value = S[k];
+  for (const k of BOOL_KEYS) $(k).checked = S[k];
+  labels();
+}
+
+function labels() {
+  $('smoothV').textContent = S.smooth < 15 ? 'mínimo (más rápido)' : (S.smooth > 60 ? 'alto (más estable)' : 'medio');
+  $('pinchV').textContent = S.pinch < 30 ? 'hay que juntar mucho' : (S.pinch > 45 ? 'muy sensible' : 'normal');
+  $('widthV').textContent = S.width + '% de la imagen';
+  $('bendDegV').textContent = S.bendDeg + '°';
+  $('hexRowsV').textContent = S.hexRows + ' filas';
+  $('stringsV').textContent = S.strings;
+  $('bpmV').textContent = S.bpm + ' bpm';
+}
+syncUI();
+
+const MODE_ICONS = { pro: '🤏', chords: '✋', harp: '🪕', theremin: '〰️', omni: '🎼', hex: '⬢', expr: '🌊' };
+const modesEl = $('modes');
+for (const [k, [name]] of Object.entries(MODES)) {
+  const b = document.createElement('button');
+  b.innerHTML = `<span class="ic">${MODE_ICONS[k] || '♪'}</span>${name}`; b.dataset.mode = k;
+  b.onclick = () => {
+    allOff(); S.mode = k; S.preset = '';
+    // chords need a 7-note scale to make real triads
+    if (k === 'chords' && SCALES[S.scale][1].length !== 7) { S.scale = 2; $('scale').value = '2'; }
+    if (k === 'chords' && S.oct > 1) { S.oct = 1; $('oct').value = '1'; }
+    save(); showMode();
+  };
+  modesEl.appendChild(b);
+}
+function showMode() {
+  for (const b of modesEl.children) b.classList.toggle('sel', b.dataset.mode === S.mode);
+  $('modeHelp').textContent = MODES[S.mode][1];
+  $('hexOpts').style.display = S.mode === 'hex' ? '' : 'none';
+  $('omniOpts').style.display = S.mode === 'omni' ? '' : 'none';
+  for (const b of $('presets').children) b.classList.toggle('sel', b.dataset.preset === S.preset);
+  const rt = document.querySelector('[data-tab=rhythm]');
+  rt.innerHTML = '🥁 Ritmo' + (S.mode === 'omni' ? '<span class="badge"></span>' : '');
+  $('skiffInfo').style.display = S.synth === 'skiff' ? '' : 'none';
+}
+// tabs
+function showTab(t) {
+  S.tab = t; save();
+  for (const b of $('tabs').children) b.classList.toggle('sel', b.dataset.tab === t);
+  for (const pn of document.querySelectorAll('.pane')) pn.classList.toggle('show', pn.dataset.pane === t);
+}
+for (const b of $('tabs').children) b.onclick = () => showTab(b.dataset.tab);
+showTab(S.tab || 'play');
+// synth profile
+$('synth').addEventListener('change', () => {
+  allOff();
+  Object.assign(S, SYNTHS[S.synth][1]);
+  save(); syncUI(); showMode();
+});
+
+// Presets: a playing style = mode + scale + key + feel
+const sc = (name) => SCALES.findIndex((x) => x[0].startsWith(name));
+const PRESETS = [
+  ['Omnichord', 'clásico: pad + bajo, rasgueo', { mode: 'omni', root: 0, reg: 1, omniRows: 'clasico', hold: 'pinch', pad: true, partBass: true, partChord: false, partArp: false, partStrum: false, partDrums: true, pattern: 'pop', bpm: 100, sustain: 900, strings: 13 }],
+  ['Omnichord lo-fi', 'Fa, jazz, swing lento', { mode: 'omni', root: 5, reg: 0, omniRows: 'jazz', hold: 'latch', pad: true, partBass: true, partChord: false, partArp: false, partStrum: false, partDrums: true, pattern: 'swing', bpm: 78, sustain: 2500, strings: 16 }],
+  ['Omni arpegios', 'arpegiador + bossa', { mode: 'omni', root: 2, reg: 1, omniRows: 'color', hold: 'latch', pad: false, partBass: true, partChord: false, partArp: true, arpPat: 'updown', arpRate: 4, arpOct: 2, partStrum: false, partDrums: true, pattern: 'bossa', bpm: 96, sustain: 900 }],
+  ['Omni folk', 'auto-rasgueo, vals', { mode: 'omni', root: 7, reg: 1, omniRows: 'clasico', hold: 'latch', pad: false, partBass: true, partChord: false, partArp: false, partStrum: true, partDrums: false, pattern: 'vals', bpm: 120, sustain: 2500, strings: 12 }],
+  ['Hexágonos', 'tabla armónica en Do', { mode: 'hex', hexLayout: 'harm', root: 0, reg: 1, hexRows: 5, scale: sc('Mayor') }],
+  ['Hex melodía', 'Wicki-Hayden, filas grandes', { mode: 'hex', hexLayout: 'wicki', root: 0, reg: 1, hexRows: 4, scale: sc('Mayor') }],
+  ['Hex modal', 'solo escala, Dórica en Re', { mode: 'hex', hexLayout: 'deg', root: 2, reg: 1, hexRows: 5, scale: sc('Dórica') }],
+  ['Blues', 'pinza en La blues, bends cortos', { mode: 'pro', scale: sc('Blues'), root: 9, reg: 1, oct: 2, bendDeg: 30, bendOn: true }],
+  ['Flamenco', 'Frigia en Mi', { mode: 'pro', scale: sc('Frigia'), root: 4, reg: 1, oct: 2, bendDeg: 40 }],
+  ['Árabe', 'doble armónica en Re', { mode: 'pro', scale: sc('Árabe'), root: 2, reg: 1, oct: 2, bendDeg: 35 }],
+  ['Koto', 'arpa de aire, Hirajoshi en La', { mode: 'harp', scale: sc('Hirajoshi'), root: 9, reg: 2, oct: 2 }],
+  ['Arpa celta', 'Dórica en Re, agudo', { mode: 'harp', scale: sc('Dórica'), root: 2, reg: 2, oct: 2 }],
+  ['Pad ambient', 'acordes con dedos en Re', { mode: 'chords', scale: sc('Mayor'), root: 2, reg: 0, oct: 1, smooth: 50 }],
+  ['Theremin clásico', 'cromático, muy fluido', { mode: 'theremin', scale: sc('Cromática'), root: 0, reg: 2, oct: 2, smooth: 10, bendDeg: 25 }],
+];
+for (const [name, sub, cfg] of PRESETS) {
+  const b = document.createElement('button');
+  b.innerHTML = `<i class="dot m-${cfg.mode}"></i>${name}<small>${sub}</small>`;
+  b.dataset.preset = name;
+  b.onclick = () => {
+    allOff();
+    Object.assign(S, cfg, { preset: name });
+    save(); syncUI(); showMode();
+  };
+  $('presets').appendChild(b);
+}
+showMode();
+
+function bind(id, num) {
+  $(id).addEventListener('input', (e) => {
+    const el = e.target;
+    S[id] = el.type === 'checkbox' ? el.checked : (num ? Number(el.value) : el.value);
+    if (['scale', 'root', 'reg', 'oct', 'ch', 'out'].includes(id)) allOff();
+    labels(); save();
+  });
+}
+['ch', 'scale', 'root', 'reg', 'oct', ...NUM_KEYS].forEach((k) => bind(k, true));
+['out', 'hand', 'hexLayout', ...STR_KEYS, ...BOOL_KEYS].forEach((k) => bind(k, false));
+
+// ---------------------------------------------------------------- MIDI
+let midi = null;
+// ---- Bluetooth LE MIDI straight from the page (Web Bluetooth), for when the OS doesn't expose it to Web MIDI
+const BLE_SVC = '03b80e5a-ede8-4b33-a751-6ce34ec4c700', BLE_CHR = '7772e5db-3868-4112-a1a9-f2669d106bf3';
+const BLE = { dev: null, ch: null, q: [], busy: false, mtu: 20, name: '', manual: false };
+const bleOut = { id: 'ble', get name() { return BLE.name + ' (Bluetooth)'; }, send: (b, at) => bleSend(b, at) };
+function bleSend(bytes, at) {
+  const d = at ? at - performance.now() : 0;
+  if (d > 4) setTimeout(() => bleEnqueue(bytes), d); else bleEnqueue(bytes);
+}
+function bleEnqueue(b) {
+  if (!BLE.ch) return;
+  BLE.q.push(Array.from(b));
+  if (BLE.q.length > 600) BLE.q.splice(0, BLE.q.length - 600);
+  bleFlush();
+}
+async function bleFlush() {
+  if (BLE.busy || !BLE.ch) return;
+  BLE.busy = true;
+  try {
+    while (BLE.q.length && BLE.ch) {
+      // one BLE MIDI packet: header + (timestamp + message)*, up to the 20-byte default MTU
+      const t = Math.floor(performance.now()) & 0x1FFF, pkt = [0x80 | ((t >> 7) & 0x3F)];
+      while (BLE.q.length && pkt.length + 1 + BLE.q[0].length <= BLE.mtu) pkt.push(0x80 | (t & 0x7F), ...BLE.q.shift());
+      if (pkt.length === 1) { BLE.q.shift(); continue; }
+      const data = new Uint8Array(pkt);
+      await (BLE.ch.writeValueWithoutResponse ? BLE.ch.writeValueWithoutResponse(data) : BLE.ch.writeValue(data));
+    }
+  } catch (e) {
+    console.warn('BLE write', e);
+  } finally {
+    BLE.busy = false;
+    if (BLE.q.length && BLE.ch) setTimeout(bleFlush, 4);
+  }
+}
+function bleStatus(text, ok) {
+  $('bleState').innerHTML = text;
+  $('bleGo').textContent = BLE.ch ? '✕ Desconectar ' + BLE.name : '🔵 Conectar por Bluetooth';
+  $('bleGo').classList.toggle('go', !BLE.ch);
+  listOutputs();
+}
+async function bleAttach(dev) {
+  bleStatus('Conectando con <b>' + (dev.name || 'el dispositivo') + '</b>…');
+  const srv = await dev.gatt.connect();
+  const svc = await srv.getPrimaryService(BLE_SVC);
+  const ch = await svc.getCharacteristic(BLE_CHR);
+  try { await ch.startNotifications(); } catch (e) { /* some synths need it, others refuse */ }
+  BLE.dev = dev; BLE.ch = ch; BLE.name = dev.name || 'Bluetooth MIDI'; BLE.q = [];
+  bleStatus('<b>Conectado a ' + BLE.name + '</b> por Bluetooth. Elige “Todas las salidas” o esta salida abajo.', true);
+}
+async function bleConnect(all) {
+  if (!navigator.bluetooth) {
+    bleStatus('Este navegador no tiene Bluetooth web. Usa <b>Chrome o Edge</b>' +
+      (location.protocol === 'file:' ? ', y si no aparece, abre la página desde un servidor local (http://localhost).' : '.'));
+    return;
+  }
+  try {
+    const opts = all ? { acceptAllDevices: true, optionalServices: [BLE_SVC] }
+      : { filters: [{ services: [BLE_SVC] }], optionalServices: [BLE_SVC] };
+    const dev = await navigator.bluetooth.requestDevice(opts);
+    dev.addEventListener('gattserverdisconnected', async () => {
+      BLE.ch = null;
+      if (BLE.manual) { BLE.manual = false; bleStatus('Desconectado.'); return; }
+      bleStatus('Se perdió la conexión con <b>' + (dev.name || '') + '</b>, reintentando…');
+      try { await bleAttach(dev); } catch (e) { bleStatus('No se pudo reconectar. Pulsa “Conectar por Bluetooth”.'); }
+    });
+    await bleAttach(dev);
+  } catch (e) {
+    if (e && e.name === 'NotFoundError') bleStatus('No elegiste ningún dispositivo. Si tu sinte no sale en la lista, prueba “Buscar todos”.');
+    else bleStatus('No se pudo conectar: ' + (e && e.message ? e.message : e) + '. Comprueba que su Bluetooth MIDI está activado y no emparejado en el sistema.');
+  }
+}
+$('bleGo').onclick = () => {
+  if (BLE.ch) { BLE.manual = true; allOff(); setTimeout(() => { try { BLE.dev.gatt.disconnect(); } catch (e) { /* gone */ } }, 120); return; }
+  bleConnect(false);
+};
+$('bleAll').onclick = () => bleConnect(true);
+
+function allOutputs() {
+  const list = midi ? [...midi.outputs.values()] : [];
+  if (BLE.ch) list.push(bleOut);
+  return list;
+}
+function outputs() {
+  const all = allOutputs();
+  return S.out === 'all' ? all : all.filter((o) => o.id === S.out);
+}
+function send(bytes, at) {
+  if (learn && !bytes.learn && (bytes[0] & 0xF0) !== 0x80) return; // notes and other controls stay quiet
+  for (const o of outputs()) { try { at ? o.send(bytes, at) : o.send(bytes); } catch (e) { /* unplugged */ } } }
+/** A note at an exact time (Web MIDI timestamps) with its note-off. */
+function noteAt(ch, n, vel, at, dur) {
+  if (n < 0 || n > 127 || vel <= 0) return;
+  send([0x90 | ch, n, Math.max(1, Math.min(127, Math.round(vel)))], at);
+  send([0x80 | ch, n, 0], at + dur);
+}
+function listOutputs() {
+  const sel = $('out');
+  const outs = allOutputs();
+  const items = [['Todas las salidas', 'all'], ...outs.map((o) => [o.name, o.id])];
+  fill(sel, items, items.some((i) => i[1] === S.out) ? S.out : 'all');
+  const chip = $('chipMidi');
+  if (!midi && !outs.length) { chip.textContent = 'MIDI: sin permiso · prueba Bluetooth'; chip.className = 'chip bad'; return; }
+  chip.textContent = outs.length ? 'MIDI: ' + outs.map((o) => o.name).join(', ') : 'MIDI: conecta el sintetizador';
+  chip.className = 'chip ' + (outs.length ? 'ok' : 'bad');
+}
+// Inside the Android app: MIDI goes through the app's own connections (FM-1, Ableton over Bluetooth).
+if (window.PhoneMIDI) {
+  navigator.requestMIDIAccess = async () => {
+    const out = {
+      id: 'phone',
+      get name() { return window.PhoneMIDI.outputName() || 'sin conexión — conéctalo en la pantalla principal'; },
+      send: (d, ts) => window.PhoneMIDI.send(Array.from(d).join(','), ts ? Math.max(0, ts - performance.now()) : 0),
+    };
+    return { outputs: new Map([['phone', out]]), onstatechange: null };
+  };
+}
+async function initMidi() {
+  try {
+    midi = await navigator.requestMIDIAccess({ sysex: false });
+    midi.onstatechange = listOutputs;
+  } catch (e) { midi = null; }
+  listOutputs();
+}
+$('test').onclick = () => { const n = 60; send([0x90 | S.ch, n, S.vel]); setTimeout(() => send([0x80 | S.ch, n, 0]), 400); };
+$('panic').onclick = () => { allOff(); for (let c = 0; c < 16; c++) { send([0xB0 | c, 123, 0]); send([0xB0 | c, 120, 0]); send([0xE0 | c, 0, 64]); } };
+
+// ---------------------------------------------------------------- note player
+const P = { sounding: [], deg: -1, gate: false, shown: -1, lastCC: {}, lastPB: -1, pinchOn: false,
+  fingers: 0, fCand: -1, fCandN: 0, lastSeen: 0, harpPrev: -1 };
+const scale = () => SCALES[S.scale][1];
+const degrees = () => scale().length * S.oct;
+function noteFor(d) {
+  const sc = scale(), n = sc.length;
+  return Math.max(0, Math.min(127, REGS[S.reg][1] + S.root + Math.floor(d / n) * 12 + sc[((d % n) + n) % n]));
+}
+// Voices: 0 = playing hand, 1 = other hand, 2 = pad. What sounds is the union of all voices.
+P.voices = [[], [], []];
+function setVoice(i, notes, vel) {
+  P.voices[i] = notes.slice();
+  const want = [...new Set(P.voices.flat())];
+  for (const o of P.sounding) if (!want.includes(o)) send([0x80 | S.ch, o, 0]);
+  for (const n of want) if (!P.sounding.includes(n)) send([0x90 | S.ch, n, Math.max(1, Math.min(127, vel))]);
+  P.sounding = want;
+  if (notes.length) P.shown = notes[0];
+}
+function setNotes(notes, vel) { setVoice(0, notes, vel); }
+function releaseVoices() { for (let i = 0; i < P.voices.length; i++) setVoice(i, [], 0); }
+function allOff() {
+  if (typeof SEQ !== 'undefined' && SEQ.playing) stopSeq();
+  if (typeof setPad === 'function') { P.omniActive = false; setPad([]); }
+  releaseVoices(); P.deg = -1; P.pinchOn = false; P.harpPrev = -1;
+  P.hand = [{}, {}]; P.strumPrev = -1;
+}
+P.pluckT = {};
+function pluck(n, vel, dur = 260, ch = S.ch) {
+  const key = ch * 128 + n;
+  if (P.pluckT[key]) { clearTimeout(P.pluckT[key]); send([0x80 | ch, n, 0]); }
+  send([0x90 | ch, n, Math.max(1, Math.min(127, vel))]);
+  P.shown = n; P.plucked = performance.now();
+  P.pluckT[key] = setTimeout(() => { send([0x80 | ch, n, 0]); delete P.pluckT[key]; }, dur);
+}
+// MIDI learn: while set, only that one control is sent (and it sweeps by itself), so the DAW maps it.
+let learn = '';
+function cc(num, val) {
+  if (learn) return;
+  val = Math.round(clamp01(val) * 127);
+  if (P.lastCC[num] === val) return;
+  P.lastCC[num] = val; send([0xB0 | S.ch, num & 127, val]);
+}
+function bend(x) { // x in -1..1
+  if (learn) return;
+  const pb = Math.round(8192 + Math.max(-1, Math.min(1, x)) * 8191);
+  if (pb === P.lastPB) return;
+  P.lastPB = pb; send([0xE0 | S.ch, pb & 127, (pb >> 7) & 127]);
+}
+function quantize(pos) {
+  const n = degrees(), f = clamp01(pos) * n;
+  let d = P.deg;
+  if (d < 0 || d >= n || f < d - 0.15 || f > d + 1.15) d = Math.min(n - 1, Math.floor(f));
+  return d;
+}
+
+// ---------------------------------------------------------------- smoothing (One Euro)
+class OneEuro {
+  constructor(beta) { this.beta = beta; this.x = NaN; this.dx = 0; this.t = 0; }
+  a(cut, dt) { const tau = 1 / (2 * Math.PI * cut); return 1 / (1 + tau / dt); }
+  f(v, t) {
+    if (Number.isNaN(this.x)) { this.x = v; this.t = t; return v; }
+    const dt = Math.max(1e-3, t - this.t); this.t = t;
+    this.dx += this.a(1, dt) * ((v - this.x) / dt - this.dx);
+    const minCut = 0.5 + (1 - S.smooth / 100) * 9.5;
+    this.x += this.a(minCut + this.beta * Math.abs(this.dx), dt) * (v - this.x);
+    return this.x;
+  }
+}
+const F = { x: new OneEuro(6), y: new OneEuro(6), roll: new OneEuro(0.04), open: new OneEuro(2), y2: new OneEuro(6) };
+
+// ---------------------------------------------------------------- hand features
+let VW = 1280, VH = 720;
+const mx = (p) => 1 - p.x; // mirrored, like a mirror in front of you
+function dist(h, a, b) { const dx = (h[a].x - h[b].x) * VW, dy = (h[a].y - h[b].y) * VH; return Math.hypot(dx, dy); }
+function palm(h) {
+  const ids = [0, 5, 9, 13, 17];
+  return { x: ids.reduce((s, i) => s + mx(h[i]), 0) / 5, y: ids.reduce((s, i) => s + h[i].y, 0) / 5 };
+}
+function openness(h) { const s = Math.max(1, dist(h, 0, 9)); return (dist(h, 8, 0) + dist(h, 12, 0) + dist(h, 16, 0) + dist(h, 20, 0)) / 4 / s; }
+function countFingers(h) {
+  let c = 0;
+  for (const [tip, pip] of [[8, 6], [12, 10], [16, 14], [20, 18]]) if (dist(h, tip, 0) > dist(h, pip, 0) * 1.15) c++;
+  const s = Math.max(1, dist(h, 0, 9));
+  if (dist(h, 4, 5) / s > 0.6 && dist(h, 4, 17) > dist(h, 3, 17) * 1.05) c++;
+  return c;
+}
+function zoneX(x) { const w = S.width / 100, lo = 0.5 - w / 2; return clamp01((x - lo) / w); }
+
+let lastPalmX = null, lastT = 0, speed = 0;
+
+function processHands(hands, now) {
+  const t = now / 1000;
+  if (!hands.length) {
+    if (now - P.lastSeen > 150) {
+      releaseVoices(); P.pinchOn = false; P.harpPrev = -1; lastPalmX = null;
+      if (S.mode === 'omni' && S.hold === 'pinch') { P.omniActive = false; updatePad(); }
+      P.hand = [{}, {}]; P.strumPrev = -1;
+    }
+    return null;
+  }
+  P.lastSeen = now;
+  hands.sort((a, b) => palm(b).x - palm(a).x); // right of the screen first
+  if (S.mode === 'hex') return processHex(hands, t);
+  if (S.mode === 'omni') return processOmni(hands, t);
+  if (S.hand === 'left' && hands.length > 1) hands.reverse();
+  const h = hands[0], h2 = hands[1];
+  const size = Math.max(1, dist(h, 0, 9));
+  const pm = palm(h);
+  const x = zoneX(F.x.f(pm.x, t));
+  const height = clamp01(1 - (F.y.f(pm.y, t) - 0.1) / 0.8);
+  const open = clamp01((F.open.f(openness(h), t) - 1.0) / 0.9);
+  const dx = (mx(h[9]) - mx(h[0])) * VW, dy = (h[9].y - h[0].y) * VH;
+  let ang = Math.atan2(dx, -dy) * 180 / Math.PI;
+  ang = Math.sign(ang) * Math.max(0, Math.abs(ang) - 6);
+  const roll = F.roll.f(ang, t) / S.bendDeg;
+  const pd = dist(h, 4, 8) / size, pOn = S.pinch / 100;
+  if (!P.pinchOn && pd < pOn) P.pinchOn = true; else if (P.pinchOn && pd > pOn + 0.15) P.pinchOn = false;
+  const c = countFingers(h);
+  if (c === P.fCand) P.fCandN++; else { P.fCand = c; P.fCandN = 1; }
+  if (P.fCandN >= 2) P.fingers = c;
+  if (lastPalmX !== null && t > lastT) speed = speed * 0.6 + 0.4 * Math.abs(pm.x - lastPalmX) / (t - lastT);
+  lastPalmX = pm.x; lastT = t;
+  const height2 = h2 ? clamp01(1 - (F.y2.f(palm(h2).y, t) - 0.1) / 0.8) : null;
+  const vel = S.vel;
+
+  switch (S.mode) {
+    case 'pro': {
+      const d = quantize(x);
+      P.deg = d;
+      setNotes(P.pinchOn ? [noteFor(d)] : [], vel);
+      if (S.bendOn) bend(roll);
+      if (S.ccAOn) cc(S.ccA, open);
+      break;
+    }
+    case 'chords': {
+      const n = degrees();
+      if (P.fingers === 0) { setNotes([], vel); P.deg = -1; }
+      else {
+        const d = Math.min(n - 1, P.fingers - 1);
+        P.deg = d;
+        setNotes([noteFor(d), noteFor(d + 2), noteFor(d + 4)], vel);
+      }
+      if (S.ccAOn) cc(S.ccA, height);
+      break;
+    }
+    case 'harp': {
+      const d = quantize(x);
+      if (P.harpPrev >= 0 && d !== P.harpPrev) {
+        const v = Math.max(30, Math.min(127, Math.round(40 + clamp01(speed / 1.5) * 87)));
+        pluck(noteFor(d), Math.round(v * S.vel / 127));
+      }
+      P.harpPrev = d; P.deg = d;
+      if (S.bendOn) bend(roll);
+      if (S.ccAOn) cc(S.ccA, height);
+      break;
+    }
+    case 'theremin': {
+      const d = quantize(x);
+      P.deg = d;
+      setNotes(P.fingers === 0 ? [] : [noteFor(d)], vel);
+      if (S.bendOn) bend(roll);
+      if (S.ccAOn) cc(S.ccA, height);
+      break;
+    }
+    case 'expr': {
+      if (S.bendOn) bend(roll);
+      if (S.ccAOn) cc(S.ccA, open);
+      if (S.ccBOn) cc(S.ccB, height);
+      break;
+    }
+  }
+  if (S.mode !== 'expr' && S.ccBOn && height2 !== null) cc(S.ccB, height2);
+  return { h, h2, x, height, open, roll, pd };
+}
+
+// ---------------------------------------------------------------- shared per-hand helpers
+P.hand = [{}, {}];
+const TIP = [[new OneEuro(8), new OneEuro(8)], [new OneEuro(8), new OneEuro(8)]];
+function tipOf(slot, h, t) { return { x: TIP[slot][0].f(mx(h[8]), t), y: TIP[slot][1].f(h[8].y, t) }; }
+function pinches(slot, h) {
+  const st = P.hand[slot], size = Math.max(1, dist(h, 0, 9)), on = S.pinch / 100;
+  const a = dist(h, 4, 8) / size, b = dist(h, 4, 12) / size;
+  st.p1 = st.p1 ? a < on + 0.15 : a < on;
+  st.p2 = st.p2 ? b < on + 0.15 : (b < on && !st.p1);
+  return st;
+}
+
+// ---------------------------------------------------------------- hexagons
+const SQ3 = Math.sqrt(3);
+function hexGeom() {
+  const W = cv.width, H = cv.height, rows = S.hexRows;
+  const R = H / (1.5 * rows + 0.5), w = SQ3 * R, x0 = w / 2, y0 = R;
+  const cells = [];
+  for (let r = 0; r < rows; r++) {
+    for (let q = -Math.ceil(r / 2) - 1; ; q++) {
+      const x = x0 + w * (q + r / 2);
+      if (x > W + w / 2) break;
+      if (x < -w / 2) continue;
+      cells.push({ q, r, x, y: y0 + 1.5 * R * r });
+    }
+  }
+  // the hexagon nearest to the centre is the root note
+  let c0 = cells[0], best = 1e9;
+  for (const c of cells) { const d = Math.hypot(c.x - W / 2, c.y - H / 2); if (d < best) { best = d; c0 = c; } }
+  return { R, w, x0, y0, cells, q0: c0.q, r0: c0.r };
+}
+function hexNote(G, q, r) {
+  const [, e, se, unit] = HEX_LAYOUTS[S.hexLayout] || HEX_LAYOUTS.harm;
+  const k = e * (q - G.q0) + se * (r - G.r0);
+  if (unit === 'deg') return noteFor(k + scale().length);
+  return Math.max(0, Math.min(127, REGS[S.reg][1] + 12 + S.root + k));
+}
+function hexAt(G, px, py) {
+  const rf = (py - G.y0) / (1.5 * G.R), qf = (px - G.x0) / G.w - rf / 2;
+  let x = qf, z = rf, y = -x - z, rx = Math.round(x), ry = Math.round(y), rz = Math.round(z);
+  const dx = Math.abs(rx - x), dy = Math.abs(ry - y), dz = Math.abs(rz - z);
+  if (dx > dy && dx > dz) rx = -ry - rz; else if (dy > dz) ry = -rx - rz; else rz = -rx - ry;
+  return { q: rx, r: rz };
+}
+const hexCenter = (G, q, r) => ({ x: G.x0 + G.w * (q + r / 2), y: G.y0 + 1.5 * G.R * r });
+const inScale = (n) => scale().includes(((n - S.root) % 12 + 12) % 12);
+function triadOn(n) {
+  const sc = scale(), rel = ((n - S.root) % 12 + 12) % 12, i = sc.indexOf(rel);
+  if (i < 0 || sc.length < 5) return [n, n + 4, n + 7];
+  const L = sc.length, t = (sc[(i + 2) % L] - rel + 12) % 12, f = (sc[(i + 4) % L] - rel + 12) % 12;
+  return [n, n + t, n + f].map((x) => Math.min(127, x));
+}
+function processHex(hands, t) {
+  const G = hexGeom(), W = cv.width, H = cv.height;
+  const out = { hands, G, h: hands[0], h2: hands[1] };
+  for (let slot = 0; slot < 2; slot++) {
+    const h = hands[slot], st = P.hand[slot];
+    if (!h) { st.cell = null; setVoice(slot, [], 0); continue; }
+    const tip = tipOf(slot, h, t), px = tip.x * W, py = tip.y * H;
+    if (st.cell) {
+      const c = hexCenter(G, st.cell.q, st.cell.r);
+      if (Math.hypot(px - c.x, py - c.y) > G.R * 0.98) st.cell = hexAt(G, px, py);
+    } else st.cell = hexAt(G, px, py);
+    pinches(slot, h);
+    const n = hexNote(G, st.cell.q, st.cell.r);
+    st.note = n;
+    setVoice(slot, st.p1 ? [n] : (st.p2 ? triadOn(n) : []), S.vel);
+  }
+  if (S.bendOn && hands[0]) {
+    const h = hands[0], dx = (mx(h[9]) - mx(h[0])) * VW, dy = (h[9].y - h[0].y) * VH;
+    let ang = Math.atan2(dx, -dy) * 180 / Math.PI;
+    ang = Math.sign(ang) * Math.max(0, Math.abs(ang) - 6);
+    bend(F.roll.f(ang, t) / S.bendDeg);
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- omnichord
+// 7 columns in the circle of fifths around the key (bVII IV I V II VI III) x 3 rows of chord types
+const OMNI_COLS = [10, 5, 0, 7, 2, 9, 4];
+const OMNI_BOX = { x: 0.02, y: 0.12, w: 0.53, h: 0.76, cols: 7, rows: 3 };
+const PLATE = { x: 0.63, y: 0.05, w: 0.31, h: 0.9 };
+P.omni = 2; P.strumPrev = -1; P.flash = {}; P.omniActive = false; P.padNotes = []; P.padCh = 0;
+const FLATS = ['Do', 'Reb', 'Re', 'Mib', 'Mi', 'Fa', 'Solb', 'Sol', 'Lab', 'La', 'Sib', 'Si'];
+// sharp keys (Sol, Re, La, Mi, Si) spell with sharps, the rest with flats
+const pcName = (pc) => ([7, 2, 9, 4, 11].includes(S.root) ? ROOTS : FLATS)[((pc % 12) + 12) % 12];
+function omniChord(i) {
+  const col = i % OMNI_COLS.length, row = Math.floor(i / OMNI_COLS.length);
+  const q = QUAL[(ROWSETS[S.omniRows] || ROWSETS.clasico)[1][row]];
+  return { root: (S.root + OMNI_COLS[col]) % 12, suffix: q[0], iv: q[1] };
+}
+const omniName = (i) => { const c = omniChord(i); return pcName(c.root) + c.suffix; };
+function omniButtonAt(x, y) {
+  const b = OMNI_BOX;
+  if (x < b.x || x > b.x + b.w || y < b.y || y > b.y + b.h) return -1;
+  const c = Math.min(b.cols - 1, Math.floor((x - b.x) / b.w * b.cols));
+  const r = Math.min(b.rows - 1, Math.floor((y - b.y) / b.h * b.rows));
+  return r * b.cols + c;
+}
+const chordPcs = () => { const c = omniChord(P.omni); return c.iv.map((i) => (c.root + i) % 12); };
+function strings() {
+  const pcs = chordPcs(), out = [];
+  for (let n = REGS[S.reg][1]; n < 128 && out.length < S.strings; n++) if (pcs.includes(n % 12)) out.push(n);
+  return out;
+}
+function setPad(notes) {
+  const ch = S.chPad;
+  if (ch !== P.padCh) { for (const n of P.padNotes) send([0x80 | P.padCh, n, 0]); P.padNotes = []; P.padCh = ch; }
+  for (const n of P.padNotes) if (!notes.includes(n)) send([0x80 | ch, n, 0]);
+  for (const n of notes) if (!P.padNotes.includes(n)) send([0x90 | ch, n, Math.max(1, S.lvPad)]);
+  P.padNotes = notes.slice();
+}
+function padNotesFor(i) {
+  const c = omniChord(i), base = REGS[S.reg][1] - 12 + c.root;
+  return c.iv.map((x) => base + x);
+}
+function updatePad() { setPad(S.pad && P.omniActive && S.mode === 'omni' ? padNotesFor(P.omni) : []); }
+let strumLast = null, fistN = 0;
+function processOmni(hands, t) {
+  const out = { hands, hover: -1 };
+  let chordH = null, strumH = null;
+  for (const h of hands) { if (palm(h).x < 0.5) { if (!chordH) chordH = h; } else if (!strumH) strumH = h; }
+  // chord hand (slot 1): pinch on a button picks the chord; a fist stops a latched chord
+  if (chordH) {
+    const tip = tipOf(1, chordH, t), st = pinches(1, chordH), i = omniButtonAt(tip.x, tip.y);
+    out.hover = i;
+    if (st.p1 && i >= 0) {
+      if (i !== P.omni || !P.omniActive) {
+        P.omni = i; P.strumPrev = -1; P.omniActive = true; P.arpStep = 0;
+        if (S.sync && !SEQ.playing && anyPart()) startSeq();
+      }
+    } else if (S.hold === 'pinch') P.omniActive = false;
+    fistN = countFingers(chordH) === 0 ? fistN + 1 : 0;
+    if (fistN > 6) P.omniActive = false;
+  } else if (S.hold === 'pinch') P.omniActive = false;
+  updatePad();
+  // strum hand (slot 0): index fingertip across the strings
+  if (strumH) {
+    const tip = tipOf(0, strumH, t), notes = strings(), N = notes.length;
+    const inX = tip.x > PLATE.x - 0.05 && tip.x < PLATE.x + PLATE.w + 0.05;
+    const z = Math.max(0, Math.min(N - 1, Math.floor((1 - (tip.y - PLATE.y) / PLATE.h) * N)));
+    let sp = 0;
+    if (strumLast && t > strumLast.t) sp = Math.abs(tip.y - strumLast.y) / (t - strumLast.t);
+    strumLast = { y: tip.y, t };
+    if (!inX) P.strumPrev = -1;
+    else {
+      if (P.strumPrev >= 0 && z !== P.strumPrev) {
+        const vel = Math.round((35 + clamp01(sp / 2.5) * 92) * S.vel / 127);
+        const step = z > P.strumPrev ? 1 : -1;
+        for (let k = P.strumPrev + step; k !== z + step; k += step) {
+          pluck(notes[k], vel, S.sustain, S.chStrum); P.flash[k] = performance.now();
+        }
+      }
+      P.strumPrev = z;
+    }
+    out.strumTip = tip;
+  } else { P.strumPrev = -1; strumLast = null; }
+  out.h = strumH || chordH; out.h2 = strumH ? chordH : null;
+  return out;
+}
+
+// ---- rhythm machine: drums, auto bass, chord stabs, arpeggiator, auto-strum (timestamped MIDI)
+var SEQ = { playing: false, step: 0, bar: 0, next: 0, arpNext: 0 };
+P.arpStep = 0;
+const anyPart = () => S.partDrums || S.partBass || S.partChord || S.partArp || S.partStrum;
+function startSeq() {
+  SEQ.playing = true; SEQ.step = 0; SEQ.bar = 0;
+  SEQ.next = SEQ.arpNext = performance.now() + 40;
+  $('play').textContent = '■ Parar'; $('play').classList.add('on');
+  if (S.clockOut) send([0xFA], SEQ.next);
+}
+function stopSeq() {
+  SEQ.playing = false;
+  $('play').textContent = '▶ Ritmo'; $('play').classList.remove('on');
+  if (S.clockOut) send([0xFC]);
+  for (const ch of new Set([S.chBass, S.chArp, S.chPad, S.chStrum, S.chDrum])) send([0xB0 | ch, 123, 0]);
+}
+const sixteenth = () => 60000 / S.bpm / 4;
+function playStep(step, at) {
+  const pat = PATTERNS[S.pattern] || PATTERNS.pop, d = sixteenth();
+  if (S.partDrums) {
+    for (const [note, line] of Object.entries(pat[3])) {
+      const ch = line[step % line.length];
+      if (ch === 'x') noteAt(S.chDrum, drumNote(Number(note)), S.lvDrums * (step % 4 === 0 ? 1 : 0.8), at, d * 0.9);
+    }
+  }
+  if (!P.omniActive) return;
+  const c = omniChord(P.omni), bassRoot = REGS[S.reg][1] - 24 + c.root;
+  const fifth = c.iv.includes(7) ? 7 : (c.iv.includes(6) ? 6 : (c.iv.includes(8) ? 8 : 7));
+  if (S.partBass) {
+    const k = pat[4][step % pat[4].length];
+    const iv = { R: 0, F: fifth, O: 12, A: SEQ.bar % 2 ? fifth : 0 }[k];
+    if (iv !== undefined) noteAt(S.chBass, bassRoot + iv, S.lvBass, at, d * (k === 'O' ? 1.6 : 3.2));
+  }
+  const hit = pat[5][step % pat[5].length] === 'x';
+  if (S.partChord && hit) for (const n of padNotesFor(P.omni)) noteAt(S.chPad, n + 12, S.lvChord, at, d * 1.6);
+  if (S.partStrum && hit) {
+    const notes = strings(), down = Math.floor(step / 2) % 2 === 0, spread = Math.min(18, d / 6);
+    const order = down ? notes : notes.slice().reverse();
+    order.forEach((n, k) => noteAt(S.chStrum, n, S.lvStrum * (1 - k * 0.02), at + k * spread, Math.max(d * 2, S.sustain * 0.6)));
+    const t0 = at - performance.now();
+    setTimeout(() => { for (let k = 0; k < notes.length; k++) P.flash[k] = performance.now(); }, Math.max(0, t0));
+  }
+}
+// Skiff's DRUM kit has 8 lanes (kick, rim, snare, clap, closed/open hat, tom, bell): fold the other GM sounds onto them
+const SKIFF_DRUMS = { 51: 42, 44: 42, 75: 37, 56: 56 };
+const drumNote = (n) => (S.synth === 'skiff' && SKIFF_DRUMS[n] !== undefined ? SKIFF_DRUMS[n] : n);
+function arpNotes() {
+  const c = omniChord(P.omni), base = REGS[S.reg][1] + c.root, notes = [];
+  for (let o = 0; o < S.arpOct; o++) for (const i of c.iv) notes.push(base + 12 * o + i);
+  return notes.sort((x, y) => x - y);
+}
+function arpPick(k) {
+  const ns = arpNotes(), L = ns.length;
+  switch (S.arpPat) {
+    case 'down': return ns[L - 1 - (k % L)];
+    case 'updown': { const per = Math.max(1, 2 * L - 2), j = k % per; return ns[j < L ? j : per - j]; }
+    case 'random': return ns[Math.floor(Math.random() * L)];
+    case 'thumb': return k % 2 === 0 ? ns[0] : ns[1 + (Math.floor(k / 2) % Math.max(1, L - 1))];
+    default: return ns[k % L];
+  }
+}
+function scheduler() {
+  if (!SEQ.playing) return;
+  const ahead = performance.now() + 150, pat = PATTERNS[S.pattern] || PATTERNS.pop, len = pat[1];
+  while (SEQ.next < ahead) {
+    const swing = pat[2] && SEQ.step % 4 === 2 ? pat[2] * sixteenth() : 0;
+    playStep(SEQ.step, SEQ.next + swing);
+    if (S.clockOut) for (let k = 0; k < 6; k++) send([0xF8], SEQ.next + k * sixteenth() / 6);
+    if (SEQ.step % 4 === 0) { const at = SEQ.next; setTimeout(() => { P.beat = performance.now(); }, Math.max(0, at - performance.now())); }
+    SEQ.next += sixteenth();
+    SEQ.step = (SEQ.step + 1) % len;
+    if (SEQ.step === 0) SEQ.bar++;
+  }
+  const arpD = 60000 / S.bpm / S.arpRate;
+  while (SEQ.arpNext < ahead) {
+    if (S.partArp && P.omniActive) { noteAt(S.chArp, arpPick(P.arpStep), S.lvArp, SEQ.arpNext, arpD * 0.8); P.arpStep++; }
+    SEQ.arpNext += arpD;
+  }
+}
+setInterval(scheduler, 25);
+$('play').onclick = () => (SEQ.playing ? stopSeq() : startSeq());
+window.addEventListener('keydown', (e) => {
+  if (e.code !== 'Space' || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  e.preventDefault();
+  if (S.mode === 'omni') SEQ.playing ? stopSeq() : startSeq();
+});
+
+// ---------------------------------------------------------------- drawing
+function hexPath(cx, cy, R) {
+  g.beginPath();
+  for (let k = 0; k < 6; k++) { const a = Math.PI / 180 * (60 * k - 30); g.lineTo(cx + R * Math.cos(a), cy + R * Math.sin(a)); }
+  g.closePath();
+}
+function drawHex(info) {
+  const G = info ? info.G : hexGeom(), W = cv.width;
+  const playing = new Set(P.sounding);
+  const hover = [P.hand[0].cell, P.hand[1].cell];
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (const c of G.cells) {
+    const n = hexNote(G, c.q, c.r), isRoot = ((n - S.root) % 12 + 12) % 12 === 0, ins = inScale(n);
+    hexPath(c.x, c.y, G.R * 0.94);
+    g.fillStyle = playing.has(n) ? 'rgba(124,224,176,0.85)'
+      : isRoot ? 'rgba(45,90,71,0.75)' : ins ? 'rgba(40,40,52,0.62)' : 'rgba(10,10,14,0.55)';
+    g.fill();
+    for (let s = 0; s < 2; s++) {
+      if (hover[s] && hover[s].q === c.q && hover[s].r === c.r) {
+        g.lineWidth = 4; g.strokeStyle = s === 0 ? '#7ce0b0' : '#ffb020'; g.stroke();
+      }
+    }
+    g.fillStyle = playing.has(n) ? '#0b2a1d' : (ins ? '#fff' : 'rgba(255,255,255,0.35)');
+    g.font = `${isRoot ? 'bold ' : ''}${Math.max(11, G.R * 0.36)}px system-ui`;
+    g.fillText(isRoot ? noteName(n) : ROOTS[n % 12], c.x, c.y);
+  }
+  g.textBaseline = 'alphabetic';
+}
+function drawOmni(info) {
+  const W = cv.width, H = cv.height, b = OMNI_BOX, now = performance.now();
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  const bw = b.w * W / b.cols, bh = b.h * H / b.rows;
+  const rows = (ROWSETS[S.omniRows] || ROWSETS.clasico)[1];
+  for (let i = 0; i < b.cols * b.rows; i++) {
+    const c = i % b.cols, r = Math.floor(i / b.cols), x = b.x * W + c * bw, y = b.y * H + r * bh;
+    const sel = i === P.omni;
+    g.fillStyle = sel ? (P.omniActive ? 'rgba(124,224,176,0.92)' : 'rgba(124,224,176,0.45)')
+      : (OMNI_COLS[c] === 0 ? 'rgba(45,90,71,0.6)' : 'rgba(20,20,28,0.62)');
+    g.beginPath(); g.roundRect(x + 4, y + 4, bw - 8, bh - 8, 12); g.fill();
+    if (info && info.hover === i) { g.lineWidth = 4; g.strokeStyle = '#ffb020'; g.stroke(); }
+    g.fillStyle = sel ? '#0b2a1d' : '#fff';
+    g.font = `bold ${Math.max(13, Math.min(bw * 0.3, bh * 0.22))}px system-ui`;
+    g.fillText(omniName(i), x + bw / 2, y + bh / 2);
+  }
+  g.font = `${Math.max(11, H / 55)}px system-ui`; g.fillStyle = 'rgba(255,255,255,0.7)';
+  g.fillText('Filas: ' + rows.map((k) => QUAL[k][0] || 'M').join(' · '), (b.x + b.w / 2) * W, b.y * H - 14);
+  // beat light + transport state
+  const beatAge = now - (P.beat || 0);
+  g.fillStyle = SEQ.playing ? (beatAge < 120 ? '#ffb020' : 'rgba(255,176,32,0.35)') : 'rgba(255,255,255,0.2)';
+  g.beginPath(); g.arc((b.x + b.w) * W - 12, b.y * H - 16, 8, 0, 7); g.fill();
+  if (SEQ.playing) {
+    g.fillStyle = 'rgba(255,255,255,0.85)'; g.textAlign = 'right';
+    g.fillText(`${(PATTERNS[S.pattern] || PATTERNS.pop)[0]} · ${S.bpm}`, (b.x + b.w) * W - 28, b.y * H - 14);
+    g.textAlign = 'center';
+  }
+  const notes = strings(), N = notes.length, px = PLATE.x * W, pw = PLATE.w * W;
+  g.fillStyle = 'rgba(20,20,28,0.55)'; g.fillRect(px, PLATE.y * H, pw, PLATE.h * H);
+  for (let k = 0; k < N; k++) {
+    const y = (PLATE.y + PLATE.h * (1 - (k + 0.5) / N)) * H;
+    const age = now - (P.flash[k] || 0), lit = age < 350;
+    g.strokeStyle = lit ? `rgba(124,224,176,${1 - age / 350})` : 'rgba(255,255,255,0.35)';
+    g.lineWidth = lit ? 5 : 2;
+    g.beginPath(); g.moveTo(px + 44, y); g.lineTo(px + pw - 10, y); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,0.7)'; g.font = `${Math.max(10, H / 60)}px system-ui`;
+    g.fillText(pcName(notes[k]), px + 24, y);
+  }
+  g.textBaseline = 'alphabetic';
+}
+
+const cv = $('view'), g = cv.getContext('2d');
+function chordName(d) {
+  const a = noteFor(d), b = noteFor(d + 2), c = noteFor(d + 4);
+  const third = (b - a + 120) % 12, fifth = (c - a + 120) % 12;
+  const q = third === 3 ? (fifth === 6 ? 'dim' : 'm') : (fifth === 8 ? 'aum' : '');
+  return (ROMAN[d % 7] || '') + ' · ' + ROOTS[a % 12] + q;
+}
+function draw(video, info) {
+  const W = cv.width, H = cv.height;
+  g.save(); g.translate(W, 0); g.scale(-1, 1); g.drawImage(video, 0, 0, W, H); g.restore();
+  g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, 0, W, H);
+
+  if (S.mode === 'hex') drawHex(info);
+  if (S.mode === 'omni') drawOmni(info);
+  if (S.mode === 'pro' || S.mode === 'harp' || S.mode === 'theremin') {
+    const n = degrees(), w = S.width / 100, lo = 0.5 - w / 2;
+    g.font = `${Math.max(11, W / 90)}px system-ui`; g.textAlign = 'center';
+    for (let i = 0; i < n; i++) {
+      const xa = (lo + w * i / n) * W, xb = (lo + w * (i + 1) / n) * W;
+      g.fillStyle = i === P.deg ? (P.sounding.length || S.mode === 'harp' ? 'rgba(124,224,176,0.38)' : 'rgba(124,224,176,0.18)')
+        : (i % 2 ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.09)');
+      g.fillRect(xa, 0, xb - xa, H);
+      g.fillStyle = i === P.deg ? '#7ce0b0' : 'rgba(255,255,255,0.6)';
+      g.fillText(noteName(noteFor(i)), (xa + xb) / 2, H - 12);
+    }
+  }
+  const toX = (p) => mx(p) * W, toY = (p) => p.y * H;
+  if (info) {
+    [[info.h, '#7ce0b0'], [info.h2, '#ffb020']].forEach(([h, col]) => {
+      if (!h) return;
+      g.strokeStyle = col; g.fillStyle = col; g.lineWidth = Math.max(2, W / 400); g.lineCap = 'round';
+      for (const [a, b] of BONES) { g.beginPath(); g.moveTo(toX(h[a]), toY(h[a])); g.lineTo(toX(h[b]), toY(h[b])); g.stroke(); }
+      for (const p of h) { g.beginPath(); g.arc(toX(p), toY(p), Math.max(3, W / 300), 0, 7); g.fill(); }
+    });
+    const h = info.h, cx = (toX(h[4]) + toX(h[8])) / 2, cy = (toY(h[4]) + toY(h[8])) / 2;
+    if (S.mode === 'hex' || S.mode === 'omni') {
+      // fingertip cursors
+      [[info.hands && info.hands[0], 0], [info.hands && info.hands[1], 1]].forEach(([hh, s]) => {
+        if (!hh) return;
+        const st = P.hand[s] || {};
+        g.fillStyle = st.p1 || st.p2 ? '#ffb020' : 'rgba(255,255,255,0.9)';
+        g.beginPath(); g.arc(toX(hh[8]), toY(hh[8]), st.p1 || st.p2 ? 12 : 8, 0, 7); g.fill();
+      });
+    } else {
+      g.strokeStyle = '#ffb020'; g.fillStyle = '#ffb020'; g.lineWidth = 3;
+      g.beginPath(); g.arc(cx, cy, P.pinchOn ? 14 : 10, 0, 7); P.pinchOn ? g.fill() : g.stroke();
+    }
+    if (S.mode === 'chords') {
+      g.font = `bold ${Math.max(18, W / 30)}px system-ui`; g.textAlign = 'center'; g.fillStyle = '#fff';
+      g.fillText(P.fingers ? `${P.fingers} ✋  ${chordName(P.deg)}` : '✊ silencio', toX(h[0]), toY(h[0]) + Math.max(30, W / 22));
+    }
+  }
+  const bn = $('bignote');
+  const on = P.sounding.length > 0 || ((S.mode === 'harp' || S.mode === 'omni') && performance.now() - (P.plucked || 0) < 300);
+  bn.textContent = S.mode === 'expr' ? '' : S.mode === 'omni' ? omniName(P.omni)
+    : (S.mode === 'chords' && P.deg >= 0 ? chordName(P.deg) : noteName(P.shown));
+  bn.classList.toggle('on', on);
+}
+
+// ---------------------------------------------------------------- main loop
+let det = null, delegate = '', video = null, lastVT = -1, frames = 0, fpsT = 0, fps = 0, detMs = 0;
+
+async function initDetector() {
+  const { HandLandmarker, FilesetResolver } = await import(MP + '/vision_bundle.mjs');
+  const files = await FilesetResolver.forVisionTasks(MP + '/wasm');
+  for (const d of ['GPU', 'CPU']) {
+    try {
+      det = await HandLandmarker.createFromOptions(files, {
+        baseOptions: { modelAssetPath: MODEL, delegate: d }, runningMode: 'VIDEO', numHands: 2,
+        minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5 });
+      delegate = d; break;
+    } catch (e) { console.warn('delegate ' + d + ' failed', e); }
+  }
+  const chip = $('chipDet');
+  if (!det) { chip.textContent = 'Detector: no disponible'; chip.className = 'chip bad'; throw new Error('No se pudo cargar el detector de manos'); }
+  chip.textContent = 'Detector: ' + delegate; chip.className = 'chip ' + (delegate === 'GPU' ? 'ok' : '');
+}
+
+async function initCamera() {
+  video = document.createElement('video');
+  video.playsInline = true; video.muted = true;
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: false,
+    video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 }, facingMode: 'user' } });
+  video.srcObject = stream;
+  await video.play();
+  VW = video.videoWidth || 1280; VH = video.videoHeight || 720;
+  cv.width = VW; cv.height = VH;
+  $('stage').style.aspectRatio = `${VW} / ${VH}`;
+  const s = stream.getVideoTracks()[0].getSettings();
+  $('chipCam').textContent = `Cámara: ${VW}×${VH}${s.frameRate ? ' · ' + Math.round(s.frameRate) + ' fps' : ''}`;
+  $('chipCam').className = 'chip ok';
+}
+
+function loop() {
+  const now = performance.now();
+  if (video.readyState >= 2 && video.currentTime !== lastVT) {
+    lastVT = video.currentTime;
+    const t0 = performance.now();
+    const res = det.detectForVideo(video, now);
+    detMs = detMs * 0.8 + (performance.now() - t0) * 0.2;
+    const info = processHands((res.landmarks || []).map((h) => h.slice()), now);
+    draw(video, info);
+    frames++;
+  }
+  if (now - fpsT > 500) { fps = frames * 1000 / (now - fpsT); frames = 0; fpsT = now; }
+  $('hud').textContent = `${delegate} · detección ${detMs.toFixed(1)} ms · ${fps.toFixed(0)} fps`;
+  requestAnimationFrame(loop);
+}
+
+$('go').onclick = async () => {
+  $('go').disabled = true; $('go').textContent = 'Cargando…'; $('startErr').textContent = '';
+  try {
+    await Promise.all([initMidi(), initCamera(), initDetector()]);
+    $('start').style.display = 'none';
+    requestAnimationFrame(loop);
+  } catch (e) {
+    $('startErr').textContent = 'No se pudo empezar: ' + (e && e.message ? e.message : e);
+    $('go').disabled = false; $('go').textContent = 'Reintentar';
+  }
+};
+for (const b of $('learn').children) {
+  b.onclick = () => {
+    allOff();
+    learn = b.dataset.learn;
+    for (const x of $('learn').children) x.classList.toggle('sel', x === b && learn !== '');
+  };
+}
+// in learn mode, sweep the chosen control slowly so Ableton sees it move
+setInterval(() => {
+  if (!learn) return;
+  const v = (Math.sin(performance.now() / 600) + 1) / 2;
+  let m;
+  if (learn === 'PB') { const pb = Math.round(v * 16383); m = [0xE0 | S.ch, pb & 127, (pb >> 7) & 127]; }
+  else m = [0xB0 | S.ch, (learn === 'A' ? S.ccA : S.ccB) & 127, Math.round(v * 127)];
+  m.learn = true;
+  send(m);
+}, 60);
+window.addEventListener('beforeunload', allOff);
+if (window.PhoneMIDI) {
+  document.querySelector('#start p').textContent = 'Conecta el FM-1 (o Ableton por Bluetooth) en la pantalla principal de PhoneMIDI. Apoya el teléfono frente a ti y usa buena luz.';
+  document.querySelector('.tip').style.display = 'none';
+  $('bleCard').style.display = 'none';
+  setInterval(listOutputs, 3000);
+}
+$('noGlide').onclick = () => { for (let c = 0; c < 6; c++) send([0xB0 | c, 5, 0]); };
+$('levels').onclick = () => { for (let c = 0; c < 6; c++) send([0xB0 | c, 7, 102]); };
+window.__pm = { S, P, processHands, allOff, setOutputsForTest: (fake) => { midi = fake; listOutputs(); } };
+</script>
+</body>
+</html>

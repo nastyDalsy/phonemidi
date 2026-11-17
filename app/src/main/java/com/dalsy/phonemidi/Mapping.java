@@ -17,6 +17,8 @@ public class Mapping {
     public float outMin = 0f;   // 0..127
     public float outMax = 127f; // 0..127
     public float threshold = 0.5f; // note trigger threshold 0..1
+    public boolean invert = false; // flip the output (1 - value)
+    public int curve = 0;          // 0 linear, 1 exponential (slow start), 2 logarithmic (fast start)
 
     // runtime state (not saved)
     public float filtered = 0f;
@@ -48,6 +50,8 @@ public class Mapping {
             o.put("min", outMin);
             o.put("max", outMax);
             o.put("thr", threshold);
+            o.put("inv", invert);
+            o.put("curve", curve);
         } catch (JSONException ignored) {
         }
         return o;
@@ -65,6 +69,8 @@ public class Mapping {
         m.outMin = clamp((float) o.optDouble("min", 0.0), 0f, 127f);
         m.outMax = clamp((float) o.optDouble("max", 127.0), 0f, 127f);
         m.threshold = clamp((float) o.optDouble("thr", 0.5), 0.05f, 0.95f);
+        m.invert = o.optBoolean("inv", false);
+        m.curve = Math.max(0, Math.min(2, o.optInt("curve", 0)));
         return m;
     }
 

@@ -38,6 +38,8 @@ public class Core {
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private boolean running = false;
+    private long lastTel = 0, lastTelFull = 0;
+    private final int[] telLast = {-1, -1, -1, -1};
     private long lastCamTry = 0;
 
     private Core(Context c) {
@@ -99,6 +101,7 @@ public class Core {
 
     private void process() {
         long now = SystemClock.uptimeMillis();
+        sendTelemetry(now);
         melody.update(eng.v, now, hub);
         for (Mapping m : maps) {
             if (!m.enabled) continue;
@@ -135,7 +138,11 @@ public class Core {
             }
 
             if (muted) continue;
-            float val = m.outMin + m.filtered * (m.outMax - m.outMin);
+            float f = m.filtered;
+            if (m.invert) f = 1f - f;
+            if (m.curve == 1) f = f * f;
+            else if (m.curve == 2) f = (float) Math.sqrt(f);
+            float val = m.outMin + f * (m.outMax - m.outMin);
             val = Math.max(0f, Math.min(127f, val));
             if (m.type == Mapping.CC) {
                 int iv = Math.round(val);
@@ -150,6 +157,30 @@ public class Core {
                     hub.send(new byte[]{(byte) (0xE0 | m.channel), (byte) (pb & 0x7F),
                             (byte) ((pb >> 7) & 0x7F)});
                 }
+            }
+        }
+    }
+
+    /**
+     * Tilt and movement for the PC page's 3D phone, over the same Bluetooth MIDI link:
+     * channel 16, CC 20 = tilt left/right, 21 = tilt forward/back, 22 = movement speed, 23 = shake.
+     * Only while the phone is visible by Bluetooth. Real notes never use channel 16 CC 20-23.
+     */
+    private void sendTelemetry(long now) {
+        if (!hub.ble.running || now - lastTel < 40) return;
+        lastTel = now;
+        if (now - lastTelFull > 1000) {
+            lastTelFull = now;
+            for (int i = 0; i < 4; i++) telLast[i] = -1;
+        }
+        int[] val = {
+                Math.round(eng.v[0] * 127f), Math.round(eng.v[1] * 127f),
+                Math.round(eng.v[5] * 127f), Math.round(eng.v[6] * 127f)};
+        for (int i = 0; i < 4; i++) {
+            int x = Math.max(0, Math.min(127, val[i]));
+            if (x != telLast[i]) {
+                telLast[i] = x;
+                hub.ble.send(new byte[]{(byte) 0xBF, (byte) (20 + i), (byte) x});
             }
         }
     }

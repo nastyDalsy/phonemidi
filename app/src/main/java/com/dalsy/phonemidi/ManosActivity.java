@@ -48,6 +48,8 @@ public class ManosActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
+        // the PC link talks to a ws:// address on the local network from this https page
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         web.addJavascriptInterface(new Bridge(), "PhoneMIDI");
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -85,7 +87,9 @@ public class ManosActivity extends Activity {
             }
         });
         setContentView(web);
-        web.loadUrl(BASE + "manos.html?app=1&mp=" + BASE + "mp&model=" + BASE + "hand_landmarker.task");
+        String tab = getIntent().getStringExtra("tab");
+        web.loadUrl(BASE + "manos.html?app=1&mp=" + BASE + "mp&model=" + BASE + "hand_landmarker.task"
+                + (tab != null ? "&tab=" + Uri.encode(tab) : ""));
     }
 
     private static String mime(String p) {
@@ -114,10 +118,15 @@ public class ManosActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
+        // what the connected keyboard plays goes to the page (arpeggiator, FM-1 mode)
+        core.hub.onIn = m -> main.post(() -> web.evaluateJavascript(
+                "window.pmMidiIn && window.pmMidiIn(" + (m[0] & 0xFF) + "," + (m[1] & 0xFF) + ","
+                        + (m.length > 2 ? (m[2] & 0xFF) : 0) + ")", null));
     }
 
     @Override
     protected void onPause() {
+        core.hub.onIn = null;
         // silence everything before the page is paused
         web.evaluateJavascript("window.__pm && window.__pm.allOff && window.__pm.allOff()", null);
         for (int ch = 0; ch < 16; ch++) {

@@ -35,3 +35,35 @@
 - To test `web/manos.html` here: jsdelivr is blocked, so serve the npm package
   (`npm pack @mediapipe/tasks-vision@0.10.14`) and the model locally and open
   `manos.html?mp=<local package>&model=<local model>` in Playwright with fake camera flags.
+
+
+## Web page pipeline (read before editing web/manos.html)
+- `web/manos.html` is **generated**. Do not edit it by hand: edit `tools/web-build/manos_base.html`
+  (the original hand page) or the patch files `tools/web-build/patch_*.py` / `new.css`, then run
+  `python tools/web-build/build.py` (writes `web/manos.html`). Each patch is a list of exact-string
+  replacements (`sub1(old, new, s)`) that fail loudly when the base changes.
+- Layers: `new.css` (mobile-first layout: full-screen camera + bottom sheet), `patch_fm.py` (FM-1 keyboard
+  mode), `patch_motion.py` (Sensores tab: 3D phone, telemetry, sensors → MIDI, PC link), `patch_arp.py`
+  (advanced arpeggiator, "Teléfono" mode without camera, +32 scales), `patch_bridge.py` (phone → PC → synth
+  MIDI bridge). `?tab=motion` opens the Sensores tab (used by the app's "Enlace con el PC" button).
+- PC side: `tools/pc-link/relay.py` (stdlib HTTP/HTTPS + WebSocket relay) and `viewer.tpl.html`;
+  `python tools/pc-link/build_link.py` makes a ready-to-copy folder in `tools/pc-link/dist`.
+- The app's WebView allows mixed content and cleartext (`usesCleartextTraffic`) so the page can open
+  `ws://<PC>:8080/ws` from its https origin. `MidiHub.onIn` forwards the keyboard's notes to the page
+  (`window.pmMidiIn`).
+
+## Native screen (MainActivity)
+- Four tabs, same vocabulary everywhere: **Tocar** (scenes, melody, camera), **Gestos** (gestures → sound,
+  advanced mapping editor), **Conexión** (synth / computer / PC viewer), **Más** (background, notes,
+  camera, audio). A connection pill is always visible in the top bar. No option was removed: see
+  `docs/inventario-opciones.html`.
+- Mappings gained `invert` and `curve` (0 linear, 1 exponential, 2 logarithmic).
+- Local build without Android Studio: JDK 17 + SDK (platform 35, build-tools 34.0.0) and
+  `./gradlew assembleDebug` (needs `local.properties` with `sdk.dir`; it is git-ignored).
+
+- `patch_pcphone.py`: on a computer the page also connects "my phone" over BLE (phone = BLE MIDI peripheral):
+  phone notes -> synth output, synth keyboard -> phone, and CC 20-23 on channel 16 = tilt/movement telemetry
+  for the 3D phone (sent by `Core.sendTelemetry`). `patch_cam.py`: "Efectos" tab = camera/hand/phone sources
+  -> MIDI rows, destination Sintetizador or Visuales (own port: loopMIDI/IAC; Trail Editor and Esfir read it with
+  their MIDI learn). "Todas las salidas" excludes the visual port. The share button of the app sends this same page
+  (`PcPageProvider` serves assets/manos.html) for use on a PC.

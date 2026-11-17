@@ -112,6 +112,7 @@ public class MainActivity extends Activity {
     private static final String[] DIV_NAMES = {"Negras (1/4)", "Corcheas (1/8)", "Semicorcheas (1/16)"};
     private static final float[] SENS_LEVELS = {0.7f, 1.5f, 3f};
     private static final String[] SENS_NAMES = {"Suave", "Medio", "Fuerte"};
+    private static final String[] CURVE_NAMES = {"Lineal", "Suave al principio (exponencial)", "Rápida al principio (logarítmica)"};
 
     private SensorEngine eng;
     private MidiHub hub;
@@ -412,6 +413,7 @@ public class MainActivity extends Activity {
             if (melody.gateSrc >= 0) need[SensorEngine.kind(melody.gateSrc)] = true;
             if (melody.dynVel || melody.mode == Melody.ARP || melody.mode == Melody.SHAKE) need[0] = true;
         }
+        if (hub.ble.running) need[0] = true; // the PC page shows the phone's tilt in 3D
         boolean cam = need[1] || need[3];
         if (camBox != null) camBox.setVisibility(cam ? View.VISIBLE : View.GONE);
         eng.setMotion(need[0]);
@@ -583,61 +585,125 @@ public class MainActivity extends Activity {
         return new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
     }
 
+    // ------------------------------------------------------------ tabs
+
+    private static final int TAB_PLAY = 0, TAB_GESTURES = 1, TAB_CONNECT = 2, TAB_MORE = 3;
+    private static final String[] TAB_LABELS = {"🎹\nTocar", "👋\nGestos", "🔌\nConexión", "⚙\nMás"};
+    private static final String[] SCENE_ICONS = {"🪕", "〰", "🥁", "👊", "🌊", "🤏", "🎼", "🎐", "✨", "〰", "🎤", "✋"};
+
+    private final ScrollView[] pageScroll = new ScrollView[4];
+    private final Button[] tabBtns = new Button[4];
+    private TextView connPill;
+    private LinearLayout outsBox;
+    private String outsSig = "";
+    private int curTab = TAB_PLAY;
+
+    private LinearLayout newPage() {
+        LinearLayout p = new LinearLayout(this);
+        p.setOrientation(LinearLayout.VERTICAL);
+        p.setPadding(dp(14), dp(4), dp(14), dp(24));
+        return p;
+    }
+
+    private LinearLayout card() {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(0xFF191A24);
+        bg.setStroke(dp(1), 0x18FFFFFF);
+        bg.setCornerRadius(dp(14));
+        c.setBackground(bg);
+        c.setPadding(dp(14), dp(12), dp(14), dp(14));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = dp(12);
+        c.setLayoutParams(lp);
+        return c;
+    }
+
+    private TextView text(String t, int sp, int color) {
+        TextView v = new TextView(this);
+        v.setText(t);
+        v.setTextSize(sp);
+        v.setTextColor(color);
+        v.setPadding(dp(2), dp(4), dp(2), dp(4));
+        return v;
+    }
+
+    private Button button(String t, View.OnClickListener l) {
+        Button b = new Button(this);
+        b.setText(t);
+        b.setOnClickListener(l);
+        return b;
+    }
+
+    private void selectTab(int t) {
+        curTab = t;
+        prefs().edit().putInt("tab", t).apply();
+        for (int i = 0; i < 4; i++) {
+            pageScroll[i].setVisibility(i == t ? View.VISIBLE : View.GONE);
+            tabBtns[i].setTextColor(i == t ? 0xFF7CE0B0 : 0xFFB4B6CA);
+            tabBtns[i].setBackground(i == t ? roundBg(0x22FFFFFF, 0x22FFFFFF, 14) : roundBg(0x00000000, 0, 14));
+        }
+        pageScroll[t].scrollTo(0, 0);
+    }
+
+    private void openManos(String tab) {
+        android.content.Intent it = new android.content.Intent(this, ManosActivity.class);
+        if (tab != null) it.putExtra("tab", tab);
+        startActivity(it);
+    }
+
     private void buildUi() {
-        ScrollView sv = new ScrollView(this);
-        sv.setBackground(new android.graphics.drawable.GradientDrawable(
+        LinearLayout shell = new LinearLayout(this);
+        shell.setOrientation(LinearLayout.VERTICAL);
+        shell.setBackground(new android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
                 new int[]{0xFF14231E, 0xFF0B0C12, 0xFF16122A}));
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(14), dp(22), dp(14), dp(40));
-        sv.addView(root);
 
+        // ---- top bar: name + connection state, always visible
+        LinearLayout top = new LinearLayout(this);
+        top.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        top.setPadding(dp(16), dp(14), dp(12), dp(8));
         TextView title = new TextView(this);
         title.setText("PhoneMIDI");
-        title.setTextSize(30);
+        title.setTextSize(26);
         title.setTypeface(android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.NORMAL));
         title.setLetterSpacing(-0.02f);
         title.setTextColor(0xFFFFFFFF);
-        root.addView(title);
+        top.addView(title, weight());
+        connPill = new TextView(this);
+        connPill.setTextSize(13);
+        connPill.setGravity(android.view.Gravity.CENTER);
+        connPill.setMinHeight(dp(44));
+        connPill.setPadding(dp(14), 0, dp(14), 0);
+        connPill.setBackground(roundBg(0x14FFFFFF, 0x33FFFFFF, 22));
+        connPill.setOnClickListener(v -> selectTab(TAB_CONNECT));
+        top.addView(connPill);
+        shell.addView(top);
 
-        connLine = new TextView(this);
-        connLine.setTextSize(15);
-        connLine.setPadding(0, dp(6), 0, dp(8));
-        root.addView(connLine);
+        // ---- pages
+        android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
+        LinearLayout[] pg = new LinearLayout[4];
+        for (int i = 0; i < 4; i++) {
+            pg[i] = newPage();
+            pageScroll[i] = new ScrollView(this);
+            pageScroll[i].addView(pg[i]);
+            frame.addView(pageScroll[i], new android.widget.FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+        shell.addView(frame, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        LinearLayout rowA = new LinearLayout(this);
-        Button conn = new Button(this);
-        conn.setText("Conectar FM-1 / USB");
-        conn.setOnClickListener(v -> showConnect());
-        Button test = new Button(this);
-        test.setText("♪ Probar nota");
-        test.setOnClickListener(v -> testNote());
-        rowA.addView(conn, weight());
-        rowA.addView(test, weight());
-        root.addView(rowA);
-
-        Button manos = new Button(this);
-        manos.setAllCaps(false);
-        manos.setText("✋ Manos: Omnichord, Hexágonos, Mano Pro… (cámara)");
-        manos.setTextColor(0xFF7CE0B0);
-        manos.setOnClickListener(v -> startActivity(new android.content.Intent(this, ManosActivity.class)));
-        root.addView(manos);
-
-        bgBtn = new Button(this);
-        bgBtn.setAllCaps(false);
-        bgBtn.setOnClickListener(v -> toggleBackground());
-        root.addView(bgBtn);
-
-        // ---- scenes
+        // =============================================================== TOCAR
+        LinearLayout play = pg[TAB_PLAY];
         sceneBtns.clear();
         LinearLayout sr = null;
         for (int i = 0; i < SCENES.length; i++) {
-            if (i == 0) root.addView(label("ESCENAS CON NOTAS · el teléfono toca la melodía"));
-            if (i == FIRST_EXPRESSIVE) root.addView(label("ESCENAS DE EXPRESIÓN · el sintetizador toca, tú lo moldeas"));
+            if (i == 0) play.addView(label("EL TELÉFONO TOCA LA MELODÍA"));
+            if (i == FIRST_EXPRESSIVE) play.addView(label("TÚ MOLDEAS EL SONIDO · el sintetizador toca"));
             if (i % 3 == 0) {
                 sr = new LinearLayout(this);
-                root.addView(sr);
+                play.addView(sr);
             }
             final int idx = i;
             Button b = new Button(this);
@@ -649,19 +715,21 @@ public class MainActivity extends Activity {
         sceneHelp = new TextView(this);
         sceneHelp.setTextSize(13);
         sceneHelp.setTextColor(0xFFB8B8C8);
-        sceneHelp.setPadding(dp(4), dp(6), dp(4), 0);
-        root.addView(sceneHelp);
+        sceneHelp.setPadding(dp(4), dp(8), dp(4), 0);
+        play.addView(sceneHelp);
 
-        // ---- melody card
-        root.addView(label("MELODÍA"));
-        LinearLayout mbox = new LinearLayout(this);
-        mbox.setOrientation(LinearLayout.VERTICAL);
-        android.graphics.drawable.GradientDrawable mbg = new android.graphics.drawable.GradientDrawable();
-        mbg.setColor(0xFF191A24);
-        mbg.setStroke(dp(1), 0x18FFFFFF);
-        mbg.setCornerRadius(dp(12));
-        mbox.setBackground(mbg);
-        mbox.setPadding(dp(12), dp(8), dp(12), dp(12));
+        Button manos = new Button(this);
+        manos.setAllCaps(false);
+        manos.setText("✋ Instrumento de manos (cámara): Omnichord, Hexágonos, Mano Pro…");
+        manos.setOnClickListener(v -> openManos(null));
+        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        mlp.topMargin = dp(14);
+        play.addView(manos, mlp);
+
+        // melody card
+        play.addView(label("MELODÍA"));
+        LinearLayout mbox = card();
         LinearLayout mhead = new LinearLayout(this);
         mhead.setGravity(android.view.Gravity.CENTER_VERTICAL);
         melodyOn = new CheckBox(this);
@@ -711,9 +779,9 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(110));
         plp.topMargin = dp(10);
         mbox.addView(padView, plp);
-        root.addView(mbox);
+        play.addView(mbox);
 
-        // ---- camera view
+        // camera view
         camBox = new LinearLayout(this);
         camBox.setOrientation(LinearLayout.VERTICAL);
         camBox.addView(label("CÁMARA · lo que ve y sigue la app"));
@@ -722,84 +790,116 @@ public class MainActivity extends Activity {
         camCaption = new TextView(this);
         camCaption.setTextSize(12);
         camCaption.setTextColor(0xFF8A8AA0);
-        camCaption.setPadding(dp(4), dp(4), dp(4), 0);
+        camCaption.setPadding(dp(4), dp(4), dp(4), dp(8));
         camBox.addView(camCaption);
         camBox.setVisibility(View.GONE);
-        root.addView(camBox);
+        play.addView(camBox);
 
-        // ---- gestures
-        root.addView(label("GESTOS → SONIDO · toca uno para cambiar qué controla"));
+        LinearLayout quick = new LinearLayout(this);
+        quick.addView(button("♪ Probar nota", v -> testNote()), weight());
+        quick.addView(centerButton(), weight());
+        play.addView(quick);
+        Button panic = button("⏹ Pánico (cortar notas colgadas)", v -> panic());
+        play.addView(panic);
+        TextView tip = text("Sostén el teléfono como lo vas a tocar y pulsa «Centrar inclinación». "
+                + "Mantén pulsado para volver a «plano sobre la mesa».", 12, 0xFF8A8AA0);
+        play.addView(tip);
+
+        // =============================================================== GESTOS
+        LinearLayout ges = pg[TAB_GESTURES];
+        ges.addView(label("QUÉ MUEVES → QUÉ CAMBIA · toca uno para cambiar qué controla"));
         playBox = new LinearLayout(this);
         playBox.setOrientation(LinearLayout.VERTICAL);
-        root.addView(playBox);
-
+        ges.addView(playBox);
         LinearLayout rowB = new LinearLayout(this);
-        Button addG = new Button(this);
-        addG.setText("+ Añadir gesto");
-        addG.setOnClickListener(v -> addGesture());
-        Button center = new Button(this);
-        center.setText("Centrar inclinación");
-        center.setOnClickListener(v -> {
-            if (eng.calibrate()) {
-                prefs().edit().putFloat("calX", eng.calX).putFloat("calY", eng.calY).apply();
-                Toast.makeText(this, "Listo: esta posición es el centro", Toast.LENGTH_SHORT).show();
-            } else {
-                Toast.makeText(this, "Activa primero un gesto de inclinación", Toast.LENGTH_SHORT).show();
-            }
-        });
-        center.setOnLongClickListener(v -> {
-            eng.calX = 0f;
-            eng.calY = 0f;
-            prefs().edit().remove("calX").remove("calY").apply();
-            Toast.makeText(this, "Centro: teléfono plano sobre la mesa", Toast.LENGTH_SHORT).show();
-            return true;
-        });
-        rowB.addView(addG, weight());
-        rowB.addView(center, weight());
-        root.addView(rowB);
+        rowB.addView(button("+ Añadir gesto", v -> addGesture()), weight());
+        rowB.addView(centerButton(), weight());
+        ges.addView(rowB);
+        ges.addView(text("Los gestos de inclinación necesitan que pulses «Centrar inclinación» con el teléfono "
+                + "como lo vas a tocar.", 12, 0xFF8A8AA0));
 
-        TextView tip = new TextView(this);
-        tip.setText("Sostén el teléfono como lo vas a tocar y pulsa «Centrar inclinación». "
-                + "Mantén pulsado para volver a «plano sobre la mesa».");
-        tip.setTextSize(12);
-        tip.setTextColor(0xFF8A8AA0);
-        tip.setPadding(dp(4), dp(4), dp(4), 0);
-        root.addView(tip);
-
-        Button panic = new Button(this);
-        panic.setText("Pánico (cortar notas colgadas)");
-        panic.setOnClickListener(v -> panic());
-        root.addView(panic);
-
-        // ---- advanced
         advToggle = new Button(this);
         advToggle.setAllCaps(false);
         advToggle.setOnClickListener(v -> {
             boolean show = advBox.getVisibility() != View.VISIBLE;
             advBox.setVisibility(show ? View.VISIBLE : View.GONE);
-            advToggle.setText(show ? "Ajustes avanzados ▴" : "Ajustes avanzados ▾");
+            advToggle.setText(show ? "Editor de mapeos (avanzado) ▴" : "Editor de mapeos (avanzado) ▾");
         });
-        advToggle.setText("Ajustes avanzados ▾");
+        advToggle.setText("Editor de mapeos (avanzado) ▾");
         LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         alp.topMargin = dp(18);
-        root.addView(advToggle, alp);
-
+        ges.addView(advToggle, alp);
         advBox = new LinearLayout(this);
         advBox.setOrientation(LinearLayout.VERTICAL);
         advBox.setVisibility(View.GONE);
-        root.addView(advBox);
+        advBox.addView(text("Aquí ajustas cada gesto al detalle: canal, número de CC, sensibilidad, suavizado, "
+                + "rango, curva, invertir y «Solo» (para que Ableton aprenda un solo control).", 12, 0xFFB8B8C8));
+        listBox = new LinearLayout(this);
+        listBox.setOrientation(LinearLayout.VERTICAL);
+        advBox.addView(listBox);
+        advBox.addView(button("Restaurar la escena actual", v -> new AlertDialog.Builder(this)
+                .setTitle("¿Restaurar?")
+                .setMessage("Tus gestos y notas actuales se reemplazan por los de la escena elegida.")
+                .setPositiveButton("Restaurar", (d, w) -> applyScene(Math.max(0, prefs().getInt("scene", 0))))
+                .setNegativeButton("Cancelar", null)
+                .show()));
+        ges.addView(advBox);
+
+        // =============================================================== CONEXIÓN
+        LinearLayout con = pg[TAB_CONNECT];
+        connLine = new TextView(this);
+        connLine.setTextSize(16);
+        connLine.setPadding(dp(4), dp(10), dp(4), dp(6));
+        con.addView(connLine);
+
+        con.addView(label("TU SINTETIZADOR (FM-1, USB, BLUETOOTH MIDI)"));
+        LinearLayout synth = card();
+        synth.addView(text("1  Enciéndelo y conéctalo con un cable USB-C, o activa su Bluetooth MIDI.", 14, 0xFFB8B8C8));
+        synth.addView(text("2  Pulsa «Conectar FM-1 / USB».", 14, 0xFFB8B8C8));
+        synth.addView(text("3  Elige tu dispositivo de la lista.", 14, 0xFFB8B8C8));
+        Button conn = button("Conectar FM-1 / USB", v -> showConnect());
+        synth.addView(conn);
+        outsBox = new LinearLayout(this);
+        outsBox.setOrientation(LinearLayout.VERTICAL);
+        synth.addView(outsBox);
+        synth.addView(button("♪ Probar nota", v -> testNote()));
+        con.addView(synth);
+
+        con.addView(label("UN ORDENADOR (ABLETON, LOGIC…)"));
+        LinearLayout pc = card();
+        btBtn = new Button(this);
+        btBtn.setAllCaps(false);
+        btBtn.setOnClickListener(v -> toggleBle());
+        pc.addView(btBtn);
+        pc.addView(text("Tu móvil toca por Bluetooth y el PC pasa las notas a tu sintetizador por USB "
+                + "(o a Ableton).\n"
+                + "1  Activa «Visible por Bluetooth» aquí arriba.\n"
+                + "2  Pulsa «Enviar la página del PC» y mándatela (WhatsApp, correo, Drive…).\n"
+                + "3  En el PC abre ese archivo con Chrome o Edge (doble clic).\n"
+                + "4  En Conexión de esa página: «Conectar mi móvil». No lo emparejes en Windows.\n"
+                + "Esa página trae todo junto: tus manos con la cámara del PC, el sintetizador USB, "
+                + "el teléfono en 3D (pestaña Sensores) y el puente.", 13, 0xFFB8B8C8));
+        pc.addView(button("📤 Enviar la página del PC", v -> sharePcPage()));
+        pc.addView(text("Para el FM-1 enchufado a este teléfono déjalo apagado y usa «Conectar FM-1 / USB».", 12, 0xFF8A8AA0));
+        con.addView(pc);
 
         status = new TextView(this);
         status.setTextSize(12);
         status.setTextColor(0xFFB8B8C8);
-        status.setPadding(0, dp(6), 0, dp(10));
-        advBox.addView(status);
+        status.setPadding(dp(4), dp(6), dp(4), dp(10));
+        con.addView(status);
 
-        LinearLayout row1 = new LinearLayout(this);
-        btBtn = new Button(this);
-        btBtn.setAllCaps(false);
-        btBtn.setOnClickListener(v -> toggleBle());
+        // =============================================================== MÁS
+        LinearLayout more = pg[TAB_MORE];
+        more.addView(label("FUNCIONAMIENTO"));
+        bgBtn = new Button(this);
+        bgBtn.setAllCaps(false);
+        bgBtn.setOnClickListener(v -> toggleBackground());
+        more.addView(bgBtn);
+        more.addView(label("NOTAS"));
+        more.addView(button("Ajustes de melodía ✎ (escala, tono, canal, disparo…)", v -> showMelodySettings()));
+        more.addView(label("CÁMARA"));
         camBtn = new Button(this);
         camBtn.setAllCaps(false);
         camBtn.setOnClickListener(v -> {
@@ -807,18 +907,10 @@ public class MainActivity extends Activity {
             changed();
             updateStatus();
         });
-        row1.addView(btBtn, weight());
-        row1.addView(camBtn, weight());
-        advBox.addView(row1);
-
-        TextView btHelp = new TextView(this);
-        btHelp.setText("«Visible por Bluetooth» es para Ableton / computadora: el teléfono aparece "
-                + "como dispositivo MIDI. Para el FM-1 déjalo apagado y usa «Conectar FM-1 / USB».");
-        btHelp.setTextSize(12);
-        btHelp.setTextColor(0xFF8A8AA0);
-        btHelp.setPadding(dp(4), dp(2), dp(4), dp(6));
-        advBox.addView(btHelp);
-
+        more.addView(camBtn);
+        more.addView(label("AVANZADO"));
+        more.addView(button("🔗 Enlace Wi-Fi con el PC (necesita un programa en el PC)", v -> openManos("motion")));
+        more.addView(label("AUDIO"));
         passBtn = new Button(this);
         passBtn.setAllCaps(false);
         passBtn.setOnClickListener(v -> {
@@ -830,26 +922,75 @@ public class MainActivity extends Activity {
             applyNeeds();
             updateStatus();
         });
-        advBox.addView(passBtn);
+        more.addView(passBtn);
+        more.addView(text("Con el micrófono activado, usa audífonos o cable para evitar acople.", 12, 0xFF8A8AA0));
 
-        advBox.addView(label("EDITOR DE MAPEOS"));
-        listBox = new LinearLayout(this);
-        listBox.setOrientation(LinearLayout.VERTICAL);
-        advBox.addView(listBox);
+        // ---- bottom tabs
+        LinearLayout tabs = new LinearLayout(this);
+        tabs.setPadding(dp(8), dp(6), dp(8), dp(8));
+        android.graphics.drawable.GradientDrawable tbg = new android.graphics.drawable.GradientDrawable();
+        tbg.setColor(0xFF12141D);
+        tbg.setCornerRadii(new float[]{dp(18), dp(18), dp(18), dp(18), 0, 0, 0, 0});
+        tbg.setStroke(dp(1), 0x22FFFFFF);
+        tabs.setBackground(tbg);
+        for (int i = 0; i < 4; i++) {
+            final int idx = i;
+            Button b = new Button(this);
+            b.setAllCaps(false);
+            b.setText(TAB_LABELS[i]);
+            b.setTextSize(12);
+            b.setStateListAnimator(null);
+            b.setMinHeight(dp(58));
+            b.setPadding(dp(2), dp(4), dp(2), dp(4));
+            b.setLineSpacing(0, 0.95f);
+            b.setOnClickListener(v -> selectTab(idx));
+            tabBtns[i] = b;
+            LinearLayout.LayoutParams lp = weight();
+            lp.setMargins(dp(2), 0, dp(2), 0);
+            tabs.addView(b, lp);
+        }
+        shell.addView(tabs);
 
-        Button reset = new Button(this);
-        reset.setText("Restaurar escena «Arpa»");
-        reset.setOnClickListener(v -> new AlertDialog.Builder(this)
-                .setTitle("¿Restaurar?")
-                .setMessage("Tus gestos y notas actuales se reemplazan por la escena Arpa.")
-                .setPositiveButton("Restaurar", (d, w) -> applyScene(0))
-                .setNegativeButton("Cancelar", null)
-                .show());
-        advBox.addView(reset);
-
-        setContentView(sv);
+        setContentView(shell);
         rebuild();
-        stylize(root);
+        for (LinearLayout p : pg) stylize(p);
+        selectTab(Math.max(0, Math.min(3, prefs().getInt("tab", TAB_PLAY))));
+    }
+
+    private Button centerButton() {
+        Button b = button("⌖ Centrar inclinación", v -> centerTilt());
+        b.setOnLongClickListener(v -> {
+            eng.calX = 0f;
+            eng.calY = 0f;
+            prefs().edit().remove("calX").remove("calY").apply();
+            Toast.makeText(this, "Centro: teléfono plano sobre la mesa", Toast.LENGTH_SHORT).show();
+            return true;
+        });
+        return b;
+    }
+
+    /** Shares assets/pc.html (the PC bridge page) as a file: WhatsApp, e-mail, Drive… */
+    private void sharePcPage() {
+        try {
+            android.content.Intent it = new android.content.Intent(android.content.Intent.ACTION_SEND);
+            it.setType("text/html");
+            it.putExtra(android.content.Intent.EXTRA_STREAM, PcPageProvider.URI);
+            it.putExtra(android.content.Intent.EXTRA_SUBJECT, "PhoneMIDI · página para el PC");
+            it.putExtra(android.content.Intent.EXTRA_TEXT, "Abre este archivo en el PC con Chrome o Edge (doble clic).");
+            it.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(android.content.Intent.createChooser(it, "Enviar a mi PC"));
+        } catch (Exception e) {
+            Toast.makeText(this, "No se pudo compartir: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void centerTilt() {
+        if (eng.calibrate()) {
+            prefs().edit().putFloat("calX", eng.calX).putFloat("calY", eng.calY).apply();
+            Toast.makeText(this, "Listo: esta posición es el centro", Toast.LENGTH_SHORT).show();
+        } else {
+            Toast.makeText(this, "Activa primero un gesto de inclinación", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private static int indexOf(int[] arr, int val) {
@@ -963,7 +1104,8 @@ public class MainActivity extends Activity {
 
     private void testNote() {
         if (hub.outs.isEmpty() && !hub.ble.running) {
-            Toast.makeText(this, "Primero conecta el FM-1 (botón «Conectar»).", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Primero conecta el FM-1 (botón «Conectar FM-1 / USB»).", Toast.LENGTH_SHORT).show();
+            selectTab(TAB_CONNECT);
         }
         hub.send(new byte[]{(byte) 0x90, 60, 100});
         ui.postDelayed(() -> hub.send(new byte[]{(byte) 0x80, 60, 0}), 500);
@@ -983,8 +1125,9 @@ public class MainActivity extends Activity {
                 .setTitle(GESTURES[m.source] + " controla…")
                 .setItems(DEST_NAMES, (d, i) -> {
                     if (i == DEST_NAMES.length - 1) {
+                        selectTab(TAB_GESTURES);
                         advBox.setVisibility(View.VISIBLE);
-                        advToggle.setText("Ajustes avanzados ▴");
+                        advToggle.setText("Editor de mapeos (avanzado) ▴");
                         Toast.makeText(this, "Edita el número de CC en el editor de mapeos.",
                                 Toast.LENGTH_LONG).show();
                         return;
@@ -1302,6 +1445,23 @@ public class MainActivity extends Activity {
                 p -> m.sens = (float) (0.25 * Math.pow(32.0, p / 100.0)));
 
         if (m.type != Mapping.NOTE) {
+            card.addView(dlgLabel("Curva de respuesta"));
+            card.addView(spinner(CURVE_NAMES, m.curve, pos -> {
+                if (pos == m.curve) return;
+                m.curve = pos;
+                m.lastSent = -1;
+                saveMaps();
+            }));
+            CheckBox inv = new CheckBox(this);
+            inv.setText("Invertir (arriba ↔ abajo)");
+            inv.setTextColor(0xFFFFFFFF);
+            inv.setChecked(m.invert);
+            inv.setOnCheckedChangeListener((b, c) -> {
+                m.invert = c;
+                m.lastSent = -1;
+                saveMaps();
+            });
+            card.addView(inv);
             slider(card, "Suavizado", 0, 95, Math.round(m.smooth * 100f), p -> p + "%",
                     p -> m.smooth = p / 100f);
             slider(card, "Salida mínima", 0, 127, Math.round(m.outMin), p -> "" + p,
@@ -1341,27 +1501,47 @@ public class MainActivity extends Activity {
         } else {
             prefs().edit().putBoolean("bleOn", true).apply();
         }
+        applyNeeds();
         updateStatus();
     }
 
     private void updateStatus() {
         if (status == null) return;
         if (!hub.outs.isEmpty()) {
-            connLine.setText("● Conectado: " + hub.outs.get(0).name);
+            String n = hub.outs.get(0).name;
+            connLine.setText("● Conectado: " + n);
             connLine.setTextColor(0xFF7CE0B0);
+            connPill.setText("● " + (n.length() > 16 ? n.substring(0, 15) + "…" : n));
+            connPill.setTextColor(0xFF7CE0B0);
         } else if (hub.ble.running) {
-            connLine.setText("◐ Visible como dispositivo MIDI (modo computadora)");
+            connLine.setText("◐ Visible como dispositivo MIDI (modo ordenador)");
             connLine.setTextColor(0xFFFFB020);
+            connPill.setText("◐ Visible");
+            connPill.setTextColor(0xFFFFB020);
         } else {
-            connLine.setText("○ Sin conectar — pulsa «Conectar FM-1 / USB»");
+            connLine.setText("○ Sin conectar — pulsa «Conectar FM-1 / USB» o activa «Visible por Bluetooth»");
             connLine.setTextColor(0xFFFF8A80);
+            connPill.setText("○ Sin conectar");
+            connPill.setTextColor(0xFFFF8A80);
         }
-        bgBtn.setText(bgOn() ? "Pantalla apagada / otras apps: SIGUE SONANDO"
-                : "Pantalla apagada / otras apps: se detiene (toca para que siga)");
+        // connected outputs, each with its own "disconnect" (rebuilt only when the list changes)
+        StringBuilder sig = new StringBuilder();
+        for (MidiHub.Out o : hub.outs) sig.append(o.name).append('|');
+        if (!sig.toString().equals(outsSig)) {
+            outsSig = sig.toString();
+            outsBox.removeAllViews();
+            for (final MidiHub.Out o : hub.outs) {
+                Button b = button("✕ Desconectar " + o.name, v -> hub.close(o));
+                outsBox.addView(b);
+            }
+            stylize(outsBox);
+        }
+        bgBtn.setText(bgOn() ? "Segundo plano: SIGUE SONANDO con la pantalla apagada o en otras apps"
+                : "Segundo plano: se detiene al salir (toca para que siga sonando)");
         bgBtn.setTextColor(bgOn() ? 0xFF7CE0B0 : 0xFFFFFFFF);
         int sc = prefs().getInt("scene", 0);
         for (int i = 0; i < sceneBtns.size(); i++) {
-            sceneBtns.get(i).setText(SCENES[i]);
+            sceneBtns.get(i).setText(SCENE_ICONS[i] + "\n" + (i == 11 ? "Manos (expresión)" : SCENES[i]));
             sceneBtns.get(i).setTextColor(i == sc ? 0xFF7CE0B0 : 0xFFFFFFFF);
         }
         sceneHelp.setText(sc >= 0 && sc < SCENE_HELP.length ? SCENE_HELP[sc] : "");
@@ -1381,7 +1561,7 @@ public class MainActivity extends Activity {
         }
 
         StringBuilder sb = new StringBuilder();
-        sb.append("Bluetooth MIDI (modo computadora): ").append(hub.ble.status);
+        sb.append("Bluetooth MIDI (modo ordenador): ").append(hub.ble.status);
         if (hub.outs.isEmpty()) {
             sb.append("\nSalida directa: ninguna");
         } else {
@@ -1391,8 +1571,9 @@ public class MainActivity extends Activity {
             sb.append("\nSOLO: solo '").append(GESTURES[core.solo.source]).append("' envía MIDI");
         }
         status.setText(sb.toString());
-        btBtn.setText(hub.ble.running ? "Visible por Bluetooth: SÍ" : "Visible por Bluetooth: NO");
-        camBtn.setText(camFront ? "Cámara: frontal" : "Cámara: trasera");
+        btBtn.setText(hub.ble.running ? "Visible por Bluetooth: SÍ (toca para apagar)" : "Visible por Bluetooth: NO (toca para activar)");
+        btBtn.setTextColor(hub.ble.running ? 0xFF7CE0B0 : 0xFFFFFFFF);
+        camBtn.setText(camFront ? "Cámara: frontal (toca para usar la trasera)" : "Cámara: trasera (toca para usar la frontal)");
         passBtn.setText(prefs().getBoolean("micPass", false)
                 ? "Micrófono → salida de audio: SÍ" : "Micrófono → salida de audio: NO");
     }

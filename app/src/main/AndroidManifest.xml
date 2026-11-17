@@ -23,10 +23,17 @@
 
     <application
         android:allowBackup="false"
+        android:usesCleartextTraffic="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="PhoneMIDI"
         android:theme="@android:style/Theme.Material.NoActionBar">
+        <provider
+            android:name=".PcPageProvider"
+            android:authorities="com.dalsy.phonemidi.pcpage"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
         <service
             android:name=".PlayService"
             android:exported="false"

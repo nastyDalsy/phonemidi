@@ -6,6 +6,8 @@ import android.content.Context;
 import android.media.midi.MidiDevice;
 import android.media.midi.MidiDeviceInfo;
 import android.media.midi.MidiInputPort;
+import android.media.midi.MidiOutputPort;
+import android.media.midi.MidiReceiver;
 import android.media.midi.MidiManager;
 import android.os.Handler;
 import android.os.Looper;
@@ -14,6 +16,7 @@ import android.widget.Toast;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 
 /**
  * Fans every MIDI message out to:
@@ -30,10 +33,13 @@ public class MidiHub {
         public String name;
         public MidiDevice dev;
         public MidiInputPort port;
+        public MidiOutputPort in;   // what the keyboard on that device plays (notes, controls)
     }
 
     public final BlePeripheral ble;
     public final CopyOnWriteArrayList<Out> outs = new CopyOnWriteArrayList<>();
+    /** Receives every message the connected keyboard sends (one complete message per call). */
+    public volatile Consumer<byte[]> onIn;
 
     private final Context ctx;
     private final Listener listener;
@@ -45,6 +51,7 @@ public class MidiHub {
         listener = l;
         mm = (MidiManager) c.getSystemService(Context.MIDI_SERVICE);
         ble = new BlePeripheral(c, () -> listener.onChanged());
+        ble.onIn = m -> { Consumer<byte[]> cb = onIn; if (cb != null) cb.accept(m); };
     }
 
     public void send(byte[] msg) {
@@ -56,6 +63,7 @@ public class MidiHub {
                 // Device went away: drop it and free its resources.
                 if (outs.remove(o)) {
                     try { o.port.close(); } catch (Exception ignored) { }
+                    if (o.in != null) { try { o.in.close(); } catch (Exception ignored) { } }
                     try { o.dev.close(); } catch (Exception ignored) { }
                     main.post(listener::onChanged);
                 }
@@ -115,14 +123,51 @@ public class MidiHub {
         o.name = label;
         o.dev = dev;
         o.port = p;
+        listenTo(dev, o);
         outs.add(o);
         Toast.makeText(ctx, "Connected: " + label, Toast.LENGTH_SHORT).show();
         listener.onChanged();
     }
 
+    /** Opens the device's output port (its keyboard) and forwards complete messages to {@link #onIn}. */
+    private void listenTo(MidiDevice dev, Out o) {
+        try {
+            if (dev.getInfo().getOutputPortCount() < 1) return;
+            MidiOutputPort op = dev.openOutputPort(0);
+            if (op == null) return;
+            op.connect(new MidiReceiver() {
+                private int running = 0;
+                @Override
+                public void onSend(byte[] d, int off, int count, long ts) {
+                    Consumer<byte[]> cb = onIn;
+                    if (cb == null) return;
+                    int i = off, end = off + count;
+                    while (i < end) {
+                        int b = d[i] & 0xFF;
+                        if (b >= 0xF8) { i++; continue; }          // clock and other real-time bytes
+                        if (b >= 0xF0) { running = 0; i++; continue; } // system messages: ignored
+                        if (b >= 0x80) { running = b; i++; }
+                        if (running == 0) { i++; continue; }
+                        int need = ((running & 0xF0) == 0xC0 || (running & 0xF0) == 0xD0) ? 1 : 2;
+                        if (i + need > end) break;
+                        byte[] m = new byte[need + 1];
+                        m[0] = (byte) running;
+                        for (int k = 0; k < need; k++) m[k + 1] = d[i + k];
+                        i += need;
+                        cb.accept(m);
+                    }
+                }
+            });
+            o.in = op;
+        } catch (Exception ignored) {
+            // output-only device
+        }
+    }
+
     public void close(Out o) {
         outs.remove(o);
         try { o.port.close(); } catch (Exception ignored) { }
+        if (o.in != null) { try { o.in.close(); } catch (Exception ignored) { } }
         try { o.dev.close(); } catch (Exception ignored) { }
         listener.onChanged();
     }

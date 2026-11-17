@@ -9,3 +9,8 @@ local.properties
 
 # downloaded at build time
 app/src/main/assets/hand_landmarker.task
+
+# generated
+tools/pc-link/dist/
+tools/web-build/chk.mjs
+local.properties
