@@ -96,9 +96,9 @@ public class HandTracker {
                 .setBaseOptions(base)
                 .setRunningMode(RunningMode.LIVE_STREAM)
                 .setNumHands(2)
-                .setMinHandDetectionConfidence(0.5f)
-                .setMinHandPresenceConfidence(0.5f)
-                .setMinTrackingConfidence(0.5f)
+                .setMinHandDetectionConfidence(0.4f)
+                .setMinHandPresenceConfidence(0.4f)
+                .setMinTrackingConfidence(0.4f)
                 .setResultListener(this::onResult)
                 .setErrorListener(e -> {
                     busy = false;

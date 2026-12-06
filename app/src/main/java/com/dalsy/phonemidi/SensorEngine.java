@@ -264,12 +264,14 @@ public class SensorEngine implements SensorEventListener {
             if (map == null) return;
             Size[] sizes = map.getOutputSizes(ImageFormat.YUV_420_888);
             if (sizes == null || sizes.length == 0) return;
+            // closest to 640x480: sharp enough for the hand model, cheap to convert
             Size best = null;
+            long bestScore = Long.MAX_VALUE;
             for (Size s : sizes) {
-                if (s.getWidth() >= 320 && s.getWidth() <= 1280) {
-                    if (best == null || (long) s.getWidth() * s.getHeight()
-                            < (long) best.getWidth() * best.getHeight()) best = s;
-                }
+                if (s.getWidth() < 320 || s.getWidth() > 1280) continue;
+                long score = Math.abs((long) s.getWidth() * s.getHeight() - 640L * 480L)
+                        + Math.abs((long) s.getWidth() * 3 - (long) s.getHeight() * 4) * 50L;
+                if (score < bestScore) { bestScore = score; best = s; }
             }
             if (best == null) best = sizes[sizes.length - 1];
 
@@ -315,6 +317,12 @@ public class SensorEngine implements SensorEventListener {
                                             CaptureRequest.Builder b =
                                                     d.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
                                             b.addTarget(reader.getSurface());
+                                            b.set(CaptureRequest.CONTROL_AF_MODE,
+                                                    CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO);
+                                            b.set(CaptureRequest.CONTROL_AE_MODE,
+                                                    CaptureRequest.CONTROL_AE_MODE_ON);
+                                            b.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE,
+                                                    new android.util.Range<Integer>(30, 30));
                                             s.setRepeatingRequest(b.build(), null, camHandler);
                                         } catch (Exception ignored) {
                                         }

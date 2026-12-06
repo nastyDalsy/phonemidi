@@ -34,6 +34,7 @@ public class ManosActivity extends Activity {
     private WebView web;
     private Core core;
     private PermissionRequest pendingCam;
+    private boolean fullscreen = false;
     private final Handler main = new Handler(Looper.getMainLooper());
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -90,6 +91,39 @@ public class ManosActivity extends Activity {
         String tab = getIntent().getStringExtra("tab");
         web.loadUrl(BASE + "manos.html?app=1&mp=" + BASE + "mp&model=" + BASE + "hand_landmarker.task"
                 + (tab != null ? "&tab=" + Uri.encode(tab) : ""));
+    }
+
+    /** Hides the system bars and turns the phone to landscape (or restores both). */
+    private void applyFullscreen(boolean on) {
+        fullscreen = on;
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            android.view.WindowInsetsController c = getWindow().getInsetsController();
+            if (c != null) {
+                if (on) {
+                    c.hide(android.view.WindowInsets.Type.systemBars());
+                    c.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                } else {
+                    c.show(android.view.WindowInsets.Type.systemBars());
+                }
+            }
+        } else {
+            getWindow().getDecorView().setSystemUiVisibility(on
+                    ? (android.view.View.SYSTEM_UI_FLAG_FULLSCREEN | android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    | android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE)
+                    : 0);
+        }
+        setRequestedOrientation(on ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (fullscreen) {
+            applyFullscreen(false);
+            web.evaluateJavascript("window.pmFsExit && window.pmFsExit()", null);
+            return;
+        }
+        super.onBackPressed();
     }
 
     private static String mime(String p) {
@@ -155,6 +189,11 @@ public class ManosActivity extends Activity {
             }
             long at = SystemClock.uptimeMillis() + Math.max(0L, Math.round(delayMs));
             main.postAtTime(() -> core.hub.send(msg), at);
+        }
+
+        @JavascriptInterface
+        public void setFullscreen(boolean on) {
+            main.post(() -> applyFullscreen(on));
         }
 
         @JavascriptInterface

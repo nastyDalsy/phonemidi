@@ -19,9 +19,9 @@ if errorlevel 1 (
 )
 
 rem 3) Abrir el visor en el navegador y arrancar el servidor
-start "" cmd /c "timeout /t 2 >nul & start http://localhost:8080/"
+start "" cmd /c "timeout /t 2 >nul & start http://localhost:8080/manos & timeout /t 1 >nul & start http://localhost:8080/viewer"
 echo.
-echo   Se abre el visor en tu navegador. Escanea el codigo QR con el movil.
+echo   Se abren Manos (con opciones EWI / FM-1) y el visor 3D con el codigo QR para el movil.
 echo   Deja esta ventana abierta mientras lo uses. Ctrl+C para parar.
 echo.
 python relay.py

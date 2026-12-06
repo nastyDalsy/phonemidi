@@ -67,3 +67,20 @@
   -> MIDI rows, destination Sintetizador or Visuales (own port: loopMIDI/IAC; Trail Editor and Esfir read it with
   their MIDI learn). "Todas las salidas" excludes the visual port. The share button of the app sends this same page
   (`PcPageProvider` serves assets/manos.html) for use on a PC.
+- `patch_perf.py`: camera quality presets (default 640x480@30, capped 960px canvas, `alpha:false` context,
+  adaptive frame skipping), recognition presets via `det.setOptions`, "Botones aéreos" size/visibility/outline
+  (mutates `OMNI_BOX`/`PLATE`, auto-scales with the stage width), on-screen hints (low light, no hand, hand far)
+  and fullscreen (`body.fs`; in the app `ManosActivity.applyFullscreen` hides the bars and forces landscape,
+  `Bridge.setFullscreen`, back button leaves it). Native camera now picks the size closest to 640x480 with
+  continuous AF/AE at 30 fps and detector confidences 0.4.
+- `patch_hands.py`: `S.hand` = right/left/both (both = two independent voices in Mano Pro: `proSecond`), `handFx`,
+  `omniSwap` (left-handed Omnichord, mirrors the boxes in `applyAB`), per-side sources (`hL*`/`hR*`) in the
+  Efectos mapper, rows with curve/steps/smoothing and destination "a un parámetro de la app" (`INT_T`, `AX.ext`, bpm),
+  a livelier arpeggiator (euclidean rhythm, pattern evolution, ratchet, octave jumps, ghost notes, velocity
+  shapes, gate wobble) and settings export/import/reset (`#cfgBox`).
+- `patch_phys.py`: mode **phys** (balls with gravity from the phone's tilt: own sensors in the app, `TEL` Bluetooth
+  telemetry on a PC; walls/ball-ball/pads/orbit rings/rain keyboard trigger scale notes; sources `pbx/pby/pbspd/pbhit`
+  for the Efectos mapper; `draw()` and `nocamLoop()` return early while it is active) and **phone location**
+  (`PD` = MediaPipe ObjectDetector "cell phone", model fetched from storage.googleapis.com on a PC; draws a box and
+  the 3D phone with its tilt over the camera image; sources `plx/ply/pls`). `window.__mp`/`__mpFiles` are set in
+  `initDetector`.

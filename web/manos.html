@@ -153,6 +153,18 @@
   .tip { color: var(--dim); font-size: 13.5px; padding: 0 18px 24px; }
   .tip b { color: var(--muted); }
   .kbd-only { display: inline; }
+  .hint2 { position: absolute; left: 50%; top: 52px; transform: translateX(-50%); display: none; max-width: calc(100% - 24px); text-align: center;
+    background: rgba(8,9,14,.82); border: 1px solid var(--line2); border-radius: 12px; padding: 8px 14px; font-size: 14px; color: #fff; pointer-events: none; z-index: 3; }
+  #fsExit { display: none; position: absolute; top: 10px; right: 10px; z-index: 6; min-height: 46px; min-width: 46px; padding: 0; border-radius: 50%;
+    background: rgba(8,9,14,.7); border: 1px solid var(--line2); font-size: 18px; }
+  body.fs #fsExit { display: block; }
+  body.fs header, body.fs .tip, body.fs aside, body.fs .tabs { display: none !important; }
+  body.fs main { display: block !important; padding: 0 !important; height: 100dvh !important; }
+  body.fs main > section { position: fixed !important; inset: 0 !important; height: 100dvh !important; margin: 0 !important; padding: 0 !important; background: #000; z-index: 30; }
+  body.fs .stage, body.fs .stage:has(#start:not([style*="none"])) { height: 100% !important; min-height: 0 !important; aspect-ratio: auto !important; border-radius: 0; border: 0; box-shadow: none; }
+  body.fs canvas#view { object-fit: contain; }
+  body.fs .alert { top: 64px; }
+  body.fs .bignote { right: 66px; }
   .cmrow { border-top: 1px solid var(--line); padding: 10px 0; }
   .cmrow:first-child { border-top: 0; }
   .cmrow .l1 { display: flex; gap: 8px; align-items: center; }
@@ -167,7 +179,7 @@
   .pkeys button { min-height: 44px; padding: 0; font-size: 14px; }
   .pkeys button.sel { background: rgba(255,159,107,.28); border-color: rgba(255,159,107,.8); }
   .pkeys.chords button { font-size: 13px; color: var(--muted); }
-  .m-phone { background: #ff9f6b; }
+  .m-phone { background: #ff9f6b; } .m-phys { background: #b8a4ff; }
   .hud { white-space: pre-line; }
   body.nocam .quick #qPlay { display: none; }
   body.nocam .hud { top: auto; bottom: 70px; left: 12px; max-width: calc(100% - 24px); }
@@ -243,8 +255,11 @@
       <button class="alert" id="alert" type="button" aria-live="polite"><span id="alertTxt"></span><span class="go-link" id="alertGo">Arreglar ›</span></button>
       <div class="quick" id="quick">
         <button type="button" id="qPlay" aria-label="Empezar o parar el ritmo">▶ Ritmo</button>
+        <button type="button" id="qFs" aria-label="Pantalla completa">⛶</button>
         <button type="button" id="qPanic" aria-label="Pánico: apagar todas las notas">⏹ Pánico</button>
       </div>
+      <div class="hint2" id="camHint" role="status"></div>
+      <button type="button" id="fsExit" aria-label="Salir de pantalla completa">✕</button>
       <div class="start" id="start">
         <div>
           <h2>Toca con las manos frente a la cámara</h2>
@@ -281,7 +296,27 @@
           <label for="hexLayout">Distribución de los hexágonos</label>
           <select id="hexLayout"></select>
           <label for="hexRows">Tamaño · <span id="hexRowsV"></span></label>
-          <input type="range" id="hexRows" min="3" max="9" value="5">
+          <input type="range" id="hexRows" min="2" max="12" value="5">
+        </div>
+        <div id="physOpts" style="display:none">
+          <label for="phMode">Tipo de físicas</label>
+          <select id="phMode"><option value="single">Una bola con botones (pinball)</option><option value="swarm">Varias bolas que chocan</option><option value="orbit">Órbitas alrededor del centro</option><option value="rain">Lluvia de bolas sobre un teclado</option></select>
+          <label for="phN">Bolas · <span id="phNV"></span></label><input type="range" id="phN" min="1" max="12" value="5">
+          <label for="phR">Tamaño de las bolas · <span id="phRV"></span></label><input type="range" id="phR" min="8" max="40" value="16">
+          <label for="phRest">Rebote · <span id="phRestV"></span></label><input type="range" id="phRest" min="40" max="100" value="88">
+          <label for="phGrav">Gravedad · <span id="phGravV"></span></label><input type="range" id="phGrav" min="0" max="300" value="100">
+          <label for="phDrag">Rozamiento · <span id="phDragV"></span></label><input type="range" id="phDrag" min="0" max="50" value="4">
+          <label for="phPads">Botones fijos (pinball) · <span id="phPadsV"></span></label><input type="range" id="phPads" min="0" max="8" value="3">
+          <label for="phDur">Duración de cada nota · <span id="phDurV"></span></label><input type="range" id="phDur" min="60" max="1500" value="350">
+          <label for="phVel">Fuerza · <span id="phVelV"></span></label><input type="range" id="phVel" min="30" max="127" value="100">
+          <label class="check"><input type="checkbox" id="phWall"> Las paredes tocan notas</label>
+          <label class="check"><input type="checkbox" id="phBall"> Los choques entre bolas tocan notas</label>
+          <label class="check"><input type="checkbox" id="phTrail"> Dejar estela</label>
+          <label for="phRot">Girar la gravedad</label>
+          <select id="phRot"><option value="auto">Automático según cómo sostengas el móvil</option><option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select>
+          <div class="row" style="margin-top:10px"><button type="button" id="physAdd">+ Bola</button><button type="button" id="physReset">↻ Reiniciar</button><button type="button" id="physKick">💥 Sacudir</button></div>
+          <p class="help" id="phyInfo"></p>
+          <p class="help">Escala, tono y octavas son los de la pestaña <b>Sonido</b>. En <b>Efectos</b> hay fuentes de las físicas (posición, velocidad y choques) para llevarlas a MIDI.</p>
         </div>
         <div id="phOpts" style="display:none"><label for="phA">↕ Inclinar adelante / atrás controla…</label><select id="phA"><option value="none">Nada</option><option value="rate">Velocidad</option><option value="pat">Patrón</option><option value="oct">Octavas</option><option value="gate">Duración de nota</option><option value="swing">Swing</option><option value="prob">Probabilidad</option><option value="trans">Transposición</option><option value="vel">Fuerza</option></select><label for="phB">↔ Inclinar a los lados controla…</label><select id="phB"><option value="none">Nada</option><option value="rate">Velocidad</option><option value="pat">Patrón</option><option value="oct">Octavas</option><option value="gate">Duración de nota</option><option value="swing">Swing</option><option value="prob">Probabilidad</option><option value="trans">Transposición</option><option value="vel">Fuerza</option></select><label for="phC">⟲ Energía de giro / movimiento controla…</label><select id="phC"><option value="none">Nada</option><option value="rate">Velocidad</option><option value="pat">Patrón</option><option value="oct">Octavas</option><option value="gate">Duración de nota</option><option value="swing">Swing</option><option value="prob">Probabilidad</option><option value="trans">Transposición</option><option value="vel">Fuerza</option></select><label for="phShake">Sacudir el teléfono…</label><select id="phShake"><option value="none">Nada</option><option value="nextpat">Cambia al siguiente patrón</option><option value="octcycle">Cambia las octavas</option><option value="reset">Reinicia el arpegio</option></select><div class="row" style="margin-top:10px"><button type="button" id="phZero">⌖ Poner a cero</button><button type="button" id="phSens">📱 Activar sensores</button></div><p class="help" id="phStatus"></p></div>
         <div id="axKeysBox" style="display:none"><label>Notas que se arpegian (toca para añadir o quitar)</label><div class="pkeys" id="pkeys"></div><div class="pkeys chords" id="pchords"></div><div class="row" style="margin-top:8px"><button type="button" id="pclear">Soltar todas</button></div><p class="help">También cuentan las notas que toques en el FM-1 (por MIDI USB, solo en la web con Chrome).</p></div>
@@ -340,7 +375,21 @@
       </div>
       <details class="card" id="axCard" open>
         <summary>Arpegiador avanzado · FM-1 y Teléfono</summary>
-<div class="row"><div><label for="axPat">Patrón</label><select id="axPat"><option value="up">Arriba</option><option value="down">Abajo</option><option value="updown">Arriba y abajo</option><option value="updown2">Arriba y abajo (repite extremos)</option><option value="downup">Abajo y arriba</option><option value="converge">Converger (de fuera adentro)</option><option value="diverge">Divergir (de dentro afuera)</option><option value="random">Aleatorio</option><option value="walk">Paseo aleatorio</option><option value="alberti">Alberti (grave-agudo-medio-agudo)</option><option value="thumb">Pedal grave</option><option value="pinky">Pedal agudo</option><option value="pairs">Parejas solapadas</option><option value="skip">Saltando</option><option value="asplayed">Orden en que tocas</option><option value="chord">Acorde (todas a la vez)</option></select></div><div><label for="axRate">Velocidad</label><select id="axRate"><option value="0">1/2 (blanca)</option><option value="1">1/4 (negra)</option><option value="2">1/8 (corchea)</option><option value="3">1/8 con puntillo</option><option value="4">1/8 tresillo</option><option value="5">1/16 (semicorchea)</option><option value="6">1/16 tresillo</option><option value="7">1/32</option></select></div></div><div class="row"><div><label for="axOct">Octavas</label><select id="axOct"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></div><div><label for="axOctMode">Reparto de octavas</label><select id="axOctMode"><option value="seq">En orden (suben)</option><option value="rand">Aleatorio por nota</option></select></div></div><label for="axBpm">Tempo · <span id="axBpmV"></span></label><input type="range" id="axBpm" min="50" max="200" value="100"><label for="axGate">Duración de cada nota · <span id="axGateV"></span></label><input type="range" id="axGate" min="10" max="100" value="60"><label for="axSwing">Swing · <span id="axSwingV"></span></label><input type="range" id="axSwing" min="0" max="100" value="0"><label for="axVel">Fuerza · <span id="axVelV"></span></label><input type="range" id="axVel" min="20" max="127" value="100"><label for="axProb">Probabilidad de cada paso · <span id="axProbV"></span></label><input type="range" id="axProb" min="10" max="100" value="100"><div class="row"><div><label for="axAcc">Acento cada…</label><select id="axAcc"><option value="0">sin acento</option><option value="2">2 pasos</option><option value="3">3 pasos</option><option value="4">4 pasos</option><option value="6">6 pasos</option><option value="8">8 pasos</option></select></div><div><label for="axRep">Repetir cada nota</label><select id="axRep"><option value="1">1 vez</option><option value="2">2 veces</option><option value="3">3 veces</option><option value="4">4 veces</option></select></div></div><label for="axAccAmt">Fuerza del acento · <span id="axAccAmtV"></span></label><input type="range" id="axAccAmt" min="0" max="60" value="25"><label for="axHuman">Humanizar el tiempo (ms) · <span id="axHumanV"></span></label><input type="range" id="axHuman" min="0" max="40" value="0"><label for="axVelH">Humanizar la fuerza · <span id="axVelHV"></span></label><input type="range" id="axVelH" min="0" max="40" value="0"><label for="axMask">Máscara de ritmo</label><select id="axMask"><option value="">Sin máscara (todos los pasos)</option><option value="x.x.">x . x .</option><option value="x..x">x . . x</option><option value="xx.x">x x . x</option><option value="x.xx">x . x x</option><option value="x...">x . . .</option><option value="x.x.xx.x">x . x . x x . x</option><option value="xx.xx.x.">x x . x x . x .</option><option value="x..x..x.">x . . x . . x .</option></select><label for="axTrans">Transposición (semitonos) · <span id="axTransV"></span></label><input type="range" id="axTrans" min="-24" max="24" value="0"><label for="axFill">Completar acorde con la escala</label><select id="axFill"><option value="none">Solo las notas que toco</option><option value="power">Añadir quinta</option><option value="triad">Completar triada (de la escala)</option><option value="seventh">Completar con séptima</option><option value="ninth">Completar con novena</option><option value="scale">Escala hacia arriba desde la nota</option></select><label class="check"><input type="checkbox" id="axOnMel"> Tocar el arpegio por el canal de melodía (el mismo que tus notas)</label><label class="check"><input type="checkbox" id="axLatch"> Mantener las notas al soltar (latch)</label><label class="check"><input type="checkbox" id="axQuant"> Ajustar todas las notas a la escala</label><label class="check"><input type="checkbox" id="axHand"> Incluir también lo que toco con la mano</label><p class="help">Escala y tono son los de la pestaña <b>Sonido</b>. Hay un arpegio por modo: en <b>Teclado FM-1</b> lo mueve la mano; en <b>Teléfono</b>, el movimiento del móvil.</p>
+<div class="row"><div><label for="axPat">Patrón</label><select id="axPat"><option value="up">Arriba</option><option value="down">Abajo</option><option value="updown">Arriba y abajo</option><option value="updown2">Arriba y abajo (repite extremos)</option><option value="downup">Abajo y arriba</option><option value="converge">Converger (de fuera adentro)</option><option value="diverge">Divergir (de dentro afuera)</option><option value="random">Aleatorio</option><option value="walk">Paseo aleatorio</option><option value="alberti">Alberti (grave-agudo-medio-agudo)</option><option value="thumb">Pedal grave</option><option value="pinky">Pedal agudo</option><option value="pairs">Parejas solapadas</option><option value="skip">Saltando</option><option value="asplayed">Orden en que tocas</option><option value="chord">Acorde (todas a la vez)</option></select></div><div><label for="axRate">Velocidad</label><select id="axRate"><option value="0">1/2 (blanca)</option><option value="1">1/4 (negra)</option><option value="2">1/8 (corchea)</option><option value="3">1/8 con puntillo</option><option value="4">1/8 tresillo</option><option value="5">1/16 (semicorchea)</option><option value="6">1/16 tresillo</option><option value="7">1/32</option></select></div></div><div class="row"><div><label for="axOct">Octavas</label><select id="axOct"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></div><div><label for="axOctMode">Reparto de octavas</label><select id="axOctMode"><option value="seq">En orden (suben)</option><option value="rand">Aleatorio por nota</option></select></div></div><label for="axBpm">Tempo · <span id="axBpmV"></span></label><input type="range" id="axBpm" min="50" max="200" value="100"><label for="axGate">Duración de cada nota · <span id="axGateV"></span></label><input type="range" id="axGate" min="10" max="100" value="60"><label for="axSwing">Swing · <span id="axSwingV"></span></label><input type="range" id="axSwing" min="0" max="100" value="0"><label for="axVel">Fuerza · <span id="axVelV"></span></label><input type="range" id="axVel" min="20" max="127" value="100"><label for="axProb">Probabilidad de cada paso · <span id="axProbV"></span></label><input type="range" id="axProb" min="10" max="100" value="100"><div class="row"><div><label for="axAcc">Acento cada…</label><select id="axAcc"><option value="0">sin acento</option><option value="2">2 pasos</option><option value="3">3 pasos</option><option value="4">4 pasos</option><option value="6">6 pasos</option><option value="8">8 pasos</option></select></div><div><label for="axRep">Repetir cada nota</label><select id="axRep"><option value="1">1 vez</option><option value="2">2 veces</option><option value="3">3 veces</option><option value="4">4 veces</option></select></div></div><label for="axAccAmt">Fuerza del acento · <span id="axAccAmtV"></span></label><input type="range" id="axAccAmt" min="0" max="60" value="25"><label for="axHuman">Humanizar el tiempo (ms) · <span id="axHumanV"></span></label><input type="range" id="axHuman" min="0" max="40" value="0"><label for="axVelH">Humanizar la fuerza · <span id="axVelHV"></span></label><input type="range" id="axVelH" min="0" max="40" value="0"><label for="axMask">Máscara de ritmo</label><select id="axMask"><option value="">Sin máscara (todos los pasos)</option><option value="x.x.">x . x .</option><option value="x..x">x . . x</option><option value="xx.x">x x . x</option><option value="x.xx">x . x x</option><option value="x...">x . . .</option><option value="x.x.xx.x">x . x . x x . x</option><option value="xx.xx.x.">x x . x x . x .</option><option value="x..x..x.">x . . x . . x .</option></select><label for="axTrans">Transposición (semitonos) · <span id="axTransV"></span></label><input type="range" id="axTrans" min="-24" max="24" value="0"><label for="axFill">Completar acorde con la escala</label><select id="axFill"><option value="none">Solo las notas que toco</option><option value="power">Añadir quinta</option><option value="triad">Completar triada (de la escala)</option><option value="seventh">Completar con séptima</option><option value="ninth">Completar con novena</option><option value="scale">Escala hacia arriba desde la nota</option></select><label class="check"><input type="checkbox" id="axOnMel"> Tocar el arpegio por el canal de melodía (el mismo que tus notas)</label><label class="check"><input type="checkbox" id="axLatch"> Mantener las notas al soltar (latch)</label><label class="check"><input type="checkbox" id="axQuant"> Ajustar todas las notas a la escala</label><label class="check"><input type="checkbox" id="axHand"> Incluir también lo que toco con la mano</label><label class="check"><input type="checkbox" id="axEuc"> Ritmo euclídeo (reparte los pulsos de forma uniforme)</label>
+        <label for="axEucK">Pulsos · <span id="axEucKV"></span></label><input type="range" id="axEucK" min="1" max="16" value="5">
+        <label for="axEucN">Pasos del ciclo · <span id="axEucNV"></span></label><input type="range" id="axEucN" min="2" max="16" value="8">
+        <label for="axEucRot">Giro del ritmo · <span id="axEucRotV"></span></label><input type="range" id="axEucRot" min="0" max="15" value="0">
+        <label for="axEvolve">Evolución del patrón</label>
+        <select id="axEvolve"><option value="off">Sin evolución</option><option value="cycle">Cambia de patrón cada cierto tiempo (en orden)</option><option value="random">Cambia de patrón al azar</option></select>
+        <label for="axEvolveN">Cambiar cada · <span id="axEvolveNV"></span></label><input type="range" id="axEvolveN" min="4" max="64" value="16">
+        <label for="axRatchet">Ratchet (repeticiones rápidas de cada nota) · <span id="axRatchetV"></span></label><input type="range" id="axRatchet" min="1" max="4" value="1">
+        <label for="axOctJump">Saltos de octava al azar · <span id="axOctJumpV"></span></label><input type="range" id="axOctJump" min="0" max="100" value="0">
+        <label for="axGhost">Notas fantasma (suaves, entre medias) · <span id="axGhostV"></span></label><input type="range" id="axGhost" min="0" max="100" value="0">
+        <label for="axGateLfo">Ondulación de la duración · <span id="axGateLfoV"></span></label><input type="range" id="axGateLfo" min="0" max="100" value="0">
+        <label for="axVelPat">Dibujo de la fuerza</label>
+        <select id="axVelPat"><option value="none">Uniforme</option><option value="accent">Acento en cada tiempo</option><option value="ramp">Rampa creciente (8 pasos)</option><option value="wave">Ondas</option><option value="offbeat">Contratiempos</option></select>
+        <p class="help">Los mapeos de la pestaña <b>Efectos</b> pueden mover cualquiera de estos valores con la mano, la cámara o el móvil («a un parámetro de la app»).</p>
+        <p class="help">Escala y tono son los de la pestaña <b>Sonido</b>. Hay un arpegio por modo: en <b>Teclado FM-1</b> lo mueve la mano; en <b>Teléfono</b>, el movimiento del móvil.</p>
       </details>
       <div class="card">
         <h2>Arpegiador Omnichord</h2>
@@ -369,7 +418,10 @@
           <div><label for="oct">Octavas</label><select id="oct"></select></div>
         </div>
         <label for="hand">Mano que toca</label>
-        <select id="hand"><option value="right">Derecha (la de la derecha de la pantalla)</option><option value="left">Izquierda</option></select>
+        <select id="hand"><option value="right">Derecha</option><option value="left">Izquierda</option><option value="both">Las dos: cada mano toca su propia voz (Mano Pro)</option></select>
+        <label for="handFx">La otra mano controla…</label>
+        <select id="handFx"><option value="fx">Efectos (brillo, vibrato…)</option><option value="none">Nada (solo toca una mano)</option></select>
+        <label class="check"><input type="checkbox" id="omniSwap"> Omnichord para zurdos: la mano derecha elige el acorde y la izquierda rasguea</label>
       </div>
       <div class="card">
         <h2>Expresión</h2>
@@ -378,6 +430,38 @@
         <input type="range" id="bendDeg" min="15" max="80" value="45">
         <div class="ccline"><input type="checkbox" id="ccAOn" checked><span>Abrir la mano / altura controla…</span><select id="ccA"></select></div>
         <div class="ccline"><input type="checkbox" id="ccBOn" checked><span>La otra mano (altura) controla…</span><select id="ccB"></select></div>
+      </div>
+      <div class="card">
+        <h2>Configuración</h2>
+        <p class="help" style="margin-top:0">Todo es configurable. Aquí guardas o pasas toda tu configuración (ajustes, mapeos, arpegio) a otro aparato.</p>
+        <div class="row"><button id="cfgExp" type="button">Exportar</button><button id="cfgImp" type="button">Importar</button><button id="cfgReset" type="button" style="flex:.7">Restablecer</button></div>
+        <textarea id="cfgBox" rows="4" style="width:100%;margin-top:8px;background:rgba(0,0,0,.3);color:var(--text);border:1px solid var(--line2);border-radius:10px;padding:8px;font:12px ui-monospace,monospace" placeholder="Pulsa Exportar para ver la configuración, o pega aquí una y pulsa Importar"></textarea>
+        <p class="help" id="cfgMsg"></p>
+      </div>
+      <div class="card">
+        <h2>Cámara y reconocimiento</h2>
+        <label for="camQ">Calidad de la cámara</label>
+        <select id="camQ"><option value="fast">Rápida · 640×480 (recomendada en móvil)</option><option value="normal">Normal · 1280×720</option><option value="high">Alta · 1920×1080</option></select>
+        <label for="camFace">Cámara</label>
+        <select id="camFace"><option value="user">Frontal</option><option value="environment">Trasera</option></select>
+        <label for="recog">Reconocimiento de la mano</label>
+        <select id="recog"><option value="strict">Estricto (menos falsos positivos)</option><option value="normal">Normal</option><option value="sensitive">Sensible (poca luz o mano lejos)</option></select>
+        <label for="nHands">Manos que sigue</label>
+        <select id="nHands"><option value="1">Una (más rápido)</option><option value="2">Dos</option></select>
+        <div class="row" style="margin-top:10px"><button id="camApply" type="button">↻ Aplicar cámara</button><button id="fsBtn" type="button">⛶ Pantalla completa</button></div>
+        <p class="help" id="camStats"></p>
+      </div>
+      <div class="card">
+        <h2>Botones aéreos</h2>
+        <label class="check"><input type="checkbox" id="abAuto"> Adaptar el tamaño a la pantalla</label>
+        <label for="abScale">Tamaño · <span id="abScaleV"></span></label>
+        <input type="range" id="abScale" min="60" max="180" value="100">
+        <label for="abOpacity">Visibilidad · <span id="abOpacityV"></span></label>
+        <input type="range" id="abOpacity" min="30" max="100" value="100">
+        <label for="dim">Oscurecer la imagen de la cámara · <span id="dimV"></span></label>
+        <input type="range" id="dim" min="0" max="70" value="25">
+        <label class="check"><input type="checkbox" id="abOutline"> Contorno marcado</label>
+        <p class="help">Afecta a los botones del Omnichord y a los hexágonos. El tamaño de los hexágonos también se cambia en Tocar → Modo → Hexágonos.</p>
       </div>
       <div class="card">
         <h2>Respuesta</h2>
@@ -480,6 +564,12 @@
         <p class="help" id="sensStatus">Pulsa “Activar sensores”: el giroscopio y el acelerómetro mueven el teléfono 3D.</p>
       </div>
       <div class="card">
+        <h2>Teléfono visto por la cámara</h2>
+        <label class="check"><input type="checkbox" id="plocOn"> Localizar el teléfono con la cámara del PC</label>
+        <label class="check"><input type="checkbox" id="plocAR"> Dibujar mi móvil en 3D encima, con su inclinación</label>
+        <p class="help" id="plocInfo">Pon el móvil delante de la cámara con la pantalla hacia ella. Necesita la cámara en marcha («Empezar»).</p>
+      </div>
+      <div class="card">
         <h2>Qué está haciendo</h2>
         <dl class="kv" id="telem"></dl>
       </div>
@@ -559,6 +649,7 @@ const MODES = {
   hex: ['Hexágonos', 'Cada hexágono es una nota. Pon el índice encima y junta pulgar e índice para tocarla; desliza con la pinza cerrada para pasar de nota en nota. Pulgar + dedo medio toca el acorde de esa nota. Cada mano toca su propia voz.'],
   phone: ['Teléfono · sin cámara', 'No hace falta cámara: añade notas con las teclas (o toca el FM-1) y mueve el teléfono. Inclinar adelante/atrás, a los lados y la energía de giro cambian velocidad, patrón, duración, octavas… (a tu gusto). Sacudirlo cambia de patrón. Tempo y escala en Ritmo y Sonido.'],
   fm: ['Teclado FM-1', 'Toca notas en tu FM-1 (USB-C): la mano las convierte en arpegio o en efectos. Arpegio: mano a los lados = patrón, arriba/abajo = velocidad, abrir la mano = octavas, girar la muñeca = duración. Efectos: izquierda-derecha, arriba-abajo, giro y apertura mueven cuatro controles a tu elección. La mano debe verse; sin mano no pasa nada.'],
+  phys: ['Físicas musicales', 'Bolas que ruedan por la pantalla con la inclinación del móvil como gravedad (en el PC usan la inclinación del móvil por Bluetooth). Chocan con las paredes, entre ellas y con los botones, y cada choque toca una nota de la escala; más fuerte = más velocidad. Toca la pantalla para soltar una bola y arrástrala para lanzarla. Sacude el móvil para agitarlas.'],
   expr: ['Expresión', 'Sin notas: tú tocas el sintetizador y la mano lo moldea. Girar la muñeca dobla, abrir la mano da brillo, la altura da vibrato.'],
 };
 const BONES = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],
@@ -578,6 +669,10 @@ const S = { mode: 'pro', out: 'all', ch: 0, vel: 100, scale: 0, root: 0, reg: 1,
   lvPad: 70, lvBass: 100, lvChord: 80, lvArp: 90, lvStrum: 85, lvDrums: 100,
   arpPat: 'up', arpRate: 2, arpOct: 1, chStrum: 0, chPad: 0, chBass: 0, chArp: 0, chDrum: 9,
   synth: 'skiff', clockOut: false, tab: 'play',
+  phMode: 'single', phN: 5, phR: 16, phRest: 88, phGrav: 100, phDrag: 4, phPads: 3, phDur: 350, phVel: 100, phWall: true, phBall: true, phTrail: true, phRot: 'auto',
+  plocOn: false, plocAR: true,
+  handFx: 'fx', omniSwap: false, axEuc: false, axEucK: 5, axEucN: 8, axEucRot: 0, axEvolve: 'off', axEvolveN: 16, axRatchet: 1, axOctJump: 0, axGhost: 0, axGateLfo: 0, axVelPat: 'none',
+  camQ: 'fast', camFace: 'user', recog: 'normal', nHands: 2, abScale: 100, abAuto: true, abOpacity: 100, abOutline: false, dim: 25,
   visOut: 'auto', cm: [], axPat: 'up', axRate: 2, axOct: 2, axOctMode: 'seq', axGate: 60, axSwing: 0, axHuman: 0, axVelH: 0, axVel: 100, axAcc: 0, axAccAmt: 25,
   axProb: 100, axMask: '', axRep: 1, axTrans: 0, axLatch: false, axOnMel: true, axQuant: false, axFill: 'none', axHand: false,
   phA: 'rate', phB: 'pat', phC: 'gate', phShake: 'nextpat',
@@ -647,10 +742,10 @@ fill($('synth'), Object.entries(SYNTHS).map(([k, v]) => [v[0], k]), S.synth);
 if (!('synth' in savedS)) Object.assign(S, SYNTHS[S.synth][1]); // first time: set the channels for Skiff
 const CH_KEYS = ['chStrum', 'chPad', 'chBass', 'chArp', 'chDrum'];
 for (const k of CH_KEYS) fill($(k), Array.from({ length: 16 }, (_, i) => ['Canal ' + (i + 1), i]), S[k]);
-const NUM_KEYS = ['axRate', 'axOct', 'axGate', 'axSwing', 'axHuman', 'axVelH', 'axVel', 'axAcc', 'axAccAmt', 'axProb', 'axRep', 'axTrans', 'mpCc', 'mrCc', 'msCc', 'mdCc', 'fmCcX', 'fmCcY', 'fmCcR', 'fmCcO', 'vel', 'smooth', 'pinch', 'width', 'bendDeg', 'ccA', 'ccB', 'hexRows', 'strings', 'sustain', 'bpm',
+const NUM_KEYS = ['phN', 'phR', 'phRest', 'phGrav', 'phDrag', 'phPads', 'phDur', 'phVel', 'axEucK', 'axEucN', 'axEucRot', 'axEvolveN', 'axRatchet', 'axOctJump', 'axGhost', 'axGateLfo', 'nHands', 'abScale', 'abOpacity', 'dim', 'axRate', 'axOct', 'axGate', 'axSwing', 'axHuman', 'axVelH', 'axVel', 'axAcc', 'axAccAmt', 'axProb', 'axRep', 'axTrans', 'mpCc', 'mrCc', 'msCc', 'mdCc', 'fmCcX', 'fmCcY', 'fmCcR', 'fmCcO', 'vel', 'smooth', 'pinch', 'width', 'bendDeg', 'ccA', 'ccB', 'hexRows', 'strings', 'sustain', 'bpm',
   'lvPad', 'lvBass', 'lvChord', 'lvArp', 'lvStrum', 'lvDrums', 'arpRate', 'arpOct', ...CH_KEYS];
-const BOOL_KEYS = ['wsMidi', 'axOnMel', 'axLatch', 'axQuant', 'axHand', 'mpOn', 'mrOn', 'msOn', 'mdOn', 'bendOn', 'ccAOn', 'ccBOn', 'pad', 'sync', 'partBass', 'partChord', 'partArp', 'partStrum', 'partDrums', 'clockOut'];
-const STR_KEYS = ['axPat', 'axOctMode', 'axMask', 'axFill', 'phA', 'phB', 'phC', 'phShake', 'wsUrl', 'fmCtl', 'fmCh', 'omniRows', 'hold', 'pattern', 'arpPat', 'synth'];
+const BOOL_KEYS = ['phWall', 'phBall', 'phTrail', 'plocOn', 'plocAR', 'omniSwap', 'axEuc', 'abAuto', 'abOutline', 'wsMidi', 'axOnMel', 'axLatch', 'axQuant', 'axHand', 'mpOn', 'mrOn', 'msOn', 'mdOn', 'bendOn', 'ccAOn', 'ccBOn', 'pad', 'sync', 'partBass', 'partChord', 'partArp', 'partStrum', 'partDrums', 'clockOut'];
+const STR_KEYS = ['phMode', 'phRot', 'handFx', 'axEvolve', 'axVelPat', 'camQ', 'camFace', 'recog', 'axPat', 'axOctMode', 'axMask', 'axFill', 'phA', 'phB', 'phC', 'phShake', 'wsUrl', 'fmCtl', 'fmCh', 'omniRows', 'hold', 'pattern', 'arpPat', 'synth'];
 function syncUI() {
   for (const k of ['ch', 'scale', 'root', 'reg', 'oct', 'hand', 'hexLayout', ...STR_KEYS]) $(k).value = String(S[k]);
   for (const k of NUM_KEYS) $(k).value = S[k];
@@ -669,7 +764,7 @@ function labels() {
 }
 syncUI();
 
-const MODE_ICONS = { pro: '🤏', chords: '✋', harp: '🪕', theremin: '〰️', omni: '🎼', hex: '⬢', expr: '🌊', fm: '🎹', phone: '📱' };
+const MODE_ICONS = { pro: '🤏', chords: '✋', harp: '🪕', theremin: '〰️', omni: '🎼', hex: '⬢', expr: '🌊', fm: '🎹', phone: '📱', phys: '⚪' };
 const modesEl = $('modes');
 for (const [k, [name]] of Object.entries(MODES)) {
   const b = document.createElement('button');
@@ -691,6 +786,8 @@ function showMode() {
   $('fmOpts').style.display = S.mode === 'fm' ? '' : 'none';
   $('phOpts').style.display = S.mode === 'phone' ? '' : 'none';
   $('axKeysBox').style.display = S.mode === 'fm' || S.mode === 'phone' ? '' : 'none';
+  $('physOpts').style.display = S.mode === 'phys' ? '' : 'none';
+  try { physEnter(); } catch (e) { /* aún no listo */ }
   try { axLabels(); axKeys(); } catch (e) { /* aún no listo */ }
   $('fmFx').style.display = S.fmCtl === 'fx' ? '' : 'none';
   fmStatus();
@@ -998,6 +1095,17 @@ function bend(x) { // x in -1..1
   if (pb === P.lastPB) return;
   P.lastPB = pb; send([0xE0 | S.ch, pb & 127, (pb >> 7) & 127]);
 }
+// segunda voz de «Mano Pro» cuando tocan las dos manos (la izquierda va por su cuenta)
+function proSecond(h2, t, vel) {
+  if (!h2) { if (P.voices[1].length) setVoice(1, [], 0); P.pinchOn2 = false; return; }
+  const size2 = Math.max(1, dist(h2, 0, 9)), pd2 = dist(h2, 4, 8) / size2, pOn = S.pinch / 100;
+  if (!P.pinchOn2 && pd2 < pOn) P.pinchOn2 = true; else if (P.pinchOn2 && pd2 > pOn + 0.15) P.pinchOn2 = false;
+  const x2 = zoneX(F.x2.f((mx(h2[4]) + mx(h2[8])) / 2, t)), n = degrees(), f = clamp01(x2) * n;
+  let d = P.deg2 == null ? -1 : P.deg2;
+  if (d < 0 || d >= n || f < d - 0.15 || f > d + 1.15) d = Math.min(n - 1, Math.floor(f));
+  P.deg2 = d;
+  setVoice(1, P.pinchOn2 ? [noteFor(d)] : [], vel);
+}
 function quantize(pos) {
   const n = degrees(), f = clamp01(pos) * n;
   let d = P.deg;
@@ -1018,7 +1126,7 @@ class OneEuro {
     return this.x;
   }
 }
-const F = { x: new OneEuro(6), y: new OneEuro(6), roll: new OneEuro(0.04), open: new OneEuro(2), y2: new OneEuro(6) };
+const F = { x2: new OneEuro(6), x: new OneEuro(6), y: new OneEuro(6), roll: new OneEuro(0.04), open: new OneEuro(2), y2: new OneEuro(6) };
 
 // ---------------------------------------------------------------- hand features
 let VW = 1280, VH = 720;
@@ -1043,7 +1151,7 @@ let lastPalmX = null, lastT = 0, speed = 0;
 function processHands(hands, now) {
   const t = now / 1000;
   if (!hands.length) {
-    FEAT.h1 = false; FEAT.h2 = false;
+    FEAT.h1 = false; FEAT.h2 = false; FEAT.hR = false; FEAT.hL = false;
     if (now - P.lastSeen > 150) {
       releaseVoices(); P.pinchOn = false; P.harpPrev = -1; lastPalmX = null;
       if (S.mode === 'omni' && S.hold === 'pinch') { P.omniActive = false; updatePad(); }
@@ -1076,7 +1184,7 @@ function processHands(hands, now) {
   if (P.fCandN >= 2) P.fingers = c;
   if (lastPalmX !== null && t > lastT) speed = speed * 0.6 + 0.4 * Math.abs(pm.x - lastPalmX) / (t - lastT);
   lastPalmX = pm.x; lastT = t;
-  const height2 = h2 ? clamp01(1 - (F.y2.f(palm(h2).y, t) - 0.1) / 0.8) : null;
+  const height2 = h2 && S.handFx !== 'none' ? clamp01(1 - (F.y2.f(palm(h2).y, t) - 0.1) / 0.8) : null;
   const vel = S.vel;
 
   switch (S.mode) {
@@ -1084,6 +1192,8 @@ function processHands(hands, now) {
       const d = quantize(x);
       P.deg = d;
       setNotes(P.pinchOn ? [noteFor(d)] : [], vel);
+      if (S.hand === 'both') proSecond(h2, t, vel);
+      else if (P.voices[1].length) { setVoice(1, [], 0); P.pinchOn2 = false; }
       if (S.bendOn) bend(roll);
       if (S.ccAOn) cc(S.ccA, open);
       break;
@@ -1262,7 +1372,7 @@ let strumLast = null, fistN = 0;
 function processOmni(hands, t) {
   const out = { hands, hover: -1 };
   let chordH = null, strumH = null;
-  for (const h of hands) { if (palm(h).x < 0.5) { if (!chordH) chordH = h; } else if (!strumH) strumH = h; }
+  for (const h of hands) { if ((palm(h).x < 0.5) !== !!S.omniSwap) { if (!chordH) chordH = h; } else if (!strumH) strumH = h; }
   // chord hand (slot 1): pinch on a button picks the chord; a fist stops a latched chord
   if (chordH) {
     const tip = tipOf(1, chordH, t), st = pinches(1, chordH), i = omniButtonAt(tip.x, tip.y);
@@ -1406,6 +1516,7 @@ function drawHex(info) {
     g.fillStyle = playing.has(n) ? 'rgba(124,224,176,0.85)'
       : isRoot ? 'rgba(45,90,71,0.75)' : ins ? 'rgba(40,40,52,0.62)' : 'rgba(10,10,14,0.55)';
     g.fill();
+    if (S.abOutline) { g.lineWidth = 2; g.strokeStyle = 'rgba(255,255,255,0.65)'; g.stroke(); }
     for (let s = 0; s < 2; s++) {
       if (hover[s] && hover[s].q === c.q && hover[s].r === c.r) {
         g.lineWidth = 4; g.strokeStyle = s === 0 ? '#7ce0b0' : '#ffb020'; g.stroke();
@@ -1428,6 +1539,7 @@ function drawOmni(info) {
     g.fillStyle = sel ? (P.omniActive ? 'rgba(124,224,176,0.92)' : 'rgba(124,224,176,0.45)')
       : (OMNI_COLS[c] === 0 ? 'rgba(45,90,71,0.6)' : 'rgba(20,20,28,0.62)');
     g.beginPath(); g.roundRect(x + 4, y + 4, bw - 8, bh - 8, 12); g.fill();
+    if (S.abOutline) { g.lineWidth = 2; g.strokeStyle = 'rgba(255,255,255,0.65)'; g.stroke(); }
     if (info && info.hover === i) { g.lineWidth = 4; g.strokeStyle = '#ffb020'; g.stroke(); }
     g.fillStyle = sel ? '#0b2a1d' : '#fff';
     g.font = `bold ${Math.max(13, Math.min(bw * 0.3, bh * 0.22))}px system-ui`;
@@ -1458,7 +1570,7 @@ function drawOmni(info) {
   g.textBaseline = 'alphabetic';
 }
 
-const cv = $('view'), g = cv.getContext('2d');
+const cv = $('view'), g = cv.getContext('2d', { alpha: false, desynchronized: true });
 function chordName(d) {
   const a = noteFor(d), b = noteFor(d + 2), c = noteFor(d + 4);
   const third = (b - a + 120) % 12, fifth = (c - a + 120) % 12;
@@ -1466,12 +1578,15 @@ function chordName(d) {
   return (ROMAN[d % 7] || '') + ' · ' + ROOTS[a % 12] + q;
 }
 function draw(video, info) {
+  if (S.mode === 'phys') return;
   const W = cv.width, H = cv.height;
   g.save(); g.translate(W, 0); g.scale(-1, 1); g.drawImage(video, 0, 0, W, H); g.restore();
-  g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, 0, W, H);
+  g.fillStyle = 'rgba(0,0,0,' + (S.dim / 100) + ')'; g.fillRect(0, 0, W, H);
 
+  g.globalAlpha = S.abOpacity / 100;
   if (S.mode === 'hex') drawHex(info);
   if (S.mode === 'omni') drawOmni(info);
+  g.globalAlpha = 1;
   if (S.mode === 'pro' || S.mode === 'harp' || S.mode === 'theremin') {
     const n = degrees(), w = S.width / 100, lo = 0.5 - w / 2;
     g.font = `${Math.max(11, W / 90)}px system-ui`; g.textAlign = 'center';
@@ -1523,14 +1638,16 @@ function draw(video, info) {
   bn.textContent = S.mode === 'fm' ? ([...FM.held.keys()].sort((a, b) => a - b).map(noteName).join(' ') || 'toca el FM-1') : S.mode === 'expr' ? '' : S.mode === 'omni' ? omniName(P.omni)
     : (S.mode === 'chords' && P.deg >= 0 ? chordName(P.deg) : noteName(P.shown));
   bn.classList.toggle('on', on);
+  drawPhoneLoc();
 }
 
 // ---------------------------------------------------------------- main loop
 let det = null, delegate = '', video = null, lastVT = -1, frames = 0, fpsT = 0, fps = 0, detMs = 0;
 
 async function initDetector() {
-  const { HandLandmarker, FilesetResolver } = await import(MP + '/vision_bundle.mjs');
-  const files = await FilesetResolver.forVisionTasks(MP + '/wasm');
+  const mod = await import(MP + '/vision_bundle.mjs'); window.__mp = mod;
+  const { HandLandmarker, FilesetResolver } = mod;
+  const files = await FilesetResolver.forVisionTasks(MP + '/wasm'); window.__mpFiles = files;
   for (const d of ['GPU', 'CPU']) {
     try {
       det = await HandLandmarker.createFromOptions(files, {
@@ -1542,17 +1659,19 @@ async function initDetector() {
   const chip = $('chipDet');
   if (!det) { chip.textContent = 'Detector: no disponible'; chip.className = 'chip bad'; throw new Error('No se pudo cargar el detector de manos'); }
   chip.textContent = 'Detector: ' + delegate; chip.className = 'chip ' + (delegate === 'GPU' ? 'ok' : '');
+  applyRecog();
 }
 
 async function initCamera() {
   video = document.createElement('video');
   video.playsInline = true; video.muted = true;
   const stream = await navigator.mediaDevices.getUserMedia({ audio: false,
-    video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 }, facingMode: 'user' } });
+    video: camConstraints() });
   video.srcObject = stream;
+  try { await stream.getVideoTracks()[0].applyConstraints({ advanced: [{ focusMode: 'continuous' }, { exposureMode: 'continuous' }, { whiteBalanceMode: 'continuous' }] }); } catch (e) { /* no todos los móviles lo permiten */ }
   await video.play();
   VW = video.videoWidth || 1280; VH = video.videoHeight || 720;
-  cv.width = VW; cv.height = VH;
+  { const k = Math.min(1, 960 / VW); cv.width = Math.round(VW * k); cv.height = Math.round(VH * k); }
   $('stage').style.aspectRatio = `${VW} / ${VH}`;
   const s = stream.getVideoTracks()[0].getSettings();
   $('chipCam').textContent = `Cámara: ${VW}×${VH}${s.frameRate ? ' · ' + Math.round(s.frameRate) + ' fps' : ''}`;
@@ -1563,9 +1682,11 @@ function loop() {
   const now = performance.now();
   if (video.readyState >= 2 && video.currentTime !== lastVT) {
     lastVT = video.currentTime;
+    if (detMs > 38 && (window.__sk = !window.__sk)) { requestAnimationFrame(loop); return; }   // detector lento: salta fotogramas alternos
     const t0 = performance.now();
     const res = det.detectForVideo(video, now);
     detMs = detMs * 0.8 + (performance.now() - t0) * 0.2;
+    pdStep(now);
     const info = processHands((res.landmarks || []).map((h) => h.slice()), now);
     draw(video, info);
     frames++;
@@ -1870,13 +1991,26 @@ setInterval(() => {
 // ---------------------------------------------------------------- arpegiador avanzado (FM-1 con la mano, Teléfono con sensores)
 const AX_PATS = [["up", "Arriba"], ["down", "Abajo"], ["updown", "Arriba y abajo"], ["updown2", "Arriba y abajo (repite extremos)"], ["downup", "Abajo y arriba"], ["converge", "Converger (de fuera adentro)"], ["diverge", "Divergir (de dentro afuera)"], ["random", "Aleatorio"], ["walk", "Paseo aleatorio"], ["alberti", "Alberti (grave-agudo-medio-agudo)"], ["thumb", "Pedal grave"], ["pinky", "Pedal agudo"], ["pairs", "Parejas solapadas"], ["skip", "Saltando"], ["asplayed", "Orden en que tocas"], ["chord", "Acorde (todas a la vez)"]];
 const AX_RATES = [["1/2 (blanca)", 0.5], ["1/4 (negra)", 1], ["1/8 (corchea)", 2], ["1/8 con puntillo", 1.3333333333333333], ["1/8 tresillo", 3], ["1/16 (semicorchea)", 4], ["1/16 tresillo", 6], ["1/32", 8]];
-const AX = { screen: new Set(), mod: {}, latched: [], prevHeld: 0, k: 0, next: 0, walk: 0, lastShake: 0, sm: { a: 0.5, b: 0.5, c: 0 }, last: '' };
+const AX = { screen: new Set(), mod: {}, ext: {}, evo: null, latched: [], prevHeld: 0, k: 0, next: 0, walk: 0, lastShake: 0, sm: { a: 0.5, b: 0.5, c: 0 }, last: '' };
 const axInScale = (n) => scale().includes((((n - S.root) % 12) + 12) % 12);
 function snap(n) { for (let d = 0; d < 12; d++) { if (axInScale(n - d)) return n - d; if (axInScale(n + d)) return n + d; } return n; }
 function scaleStep(n, steps) { let m = n; const dir = steps >= 0 ? 1 : -1; for (let i = 0; i < Math.abs(steps); i++) { do { m += dir; } while (m > 0 && m < 127 && !axInScale(m)); } return m; }
 function axParams() {
   const p = { pat: S.axPat, rate: AX_RATES[Math.min(AX_RATES.length - 1, S.axRate)][1], oct: S.axOct, gate: S.axGate / 100, swing: S.axSwing / 100, prob: S.axProb / 100, trans: S.axTrans, vel: S.axVel };
-  return Object.assign(p, AX.mod);
+  p.ratchet = S.axRatchet; p.octJump = S.axOctJump / 100; p.eucK = S.axEucK;
+  const e = AX.ext, X = {}, cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  if (e.axRate != null) X.rate = AX_RATES[cl(Math.round(e.axRate), 0, AX_RATES.length - 1)][1];
+  if (e.axPat != null) X.pat = AX_PATS[cl(Math.round(e.axPat), 0, AX_PATS.length - 1)][0];
+  if (e.axOct != null) X.oct = Math.round(e.axOct);
+  if (e.axGate != null) X.gate = e.axGate / 100;
+  if (e.axSwing != null) X.swing = e.axSwing / 100;
+  if (e.axProb != null) X.prob = e.axProb / 100;
+  if (e.axTrans != null) X.trans = Math.round(e.axTrans);
+  if (e.axVel != null) X.vel = e.axVel;
+  if (e.axRatchet != null) X.ratchet = Math.round(e.axRatchet);
+  if (e.axOctJump != null) X.octJump = e.axOctJump / 100;
+  if (e.axEucK != null) X.eucK = Math.round(e.axEucK);
+  return Object.assign(p, AX.mod, X);
 }
 function axSource() {
   let held = [...FM.held.keys()];
@@ -1933,6 +2067,30 @@ function axState() {
   const outs = outputs().length;
   return 'Arpegio sonando · ' + n + ' notas · canal ' + ((S.axOnMel ? S.ch : S.chArp) + 1) + (outs ? '' : ' · ¡sin salida MIDI!');
 }
+// ritmo euclídeo: reparte k pulsos en n pasos de forma uniforme
+function euclid(k, n, rot) {
+  const pat = []; let acc = 0;
+  for (let i = 0; i < n; i++) { acc += k; if (acc >= n) { acc -= n; pat.push(true); } else pat.push(false); }
+  return (i) => pat[(((i + rot) % n) + n) % n];
+}
+function axMaskOn(k, p) {
+  if (S.axEuc) return euclid(Math.max(1, Math.min(S.axEucN, p.eucK || S.axEucK)), S.axEucN, S.axEucRot)(k);
+  return !(S.axMask && S.axMask[k % S.axMask.length] !== 'x');
+}
+const EVO_LIST = ['up', 'updown', 'alberti', 'converge', 'skip', 'pairs', 'diverge', 'thumb'];
+function axEvolve() {
+  if (S.axEvolve === 'cycle') { const i = EVO_LIST.indexOf(AX.evo || S.axPat); AX.evo = EVO_LIST[(i + 1) % EVO_LIST.length]; }
+  else { const pool = AX_PATS.map((q) => q[0]).filter((q) => q !== 'chord' && q !== 'asplayed'); AX.evo = pool[Math.floor(Math.random() * pool.length)]; }
+}
+function axVelPat(k) {
+  switch (S.axVelPat) {
+    case 'accent': return k % 4 === 0 ? 22 : -6;
+    case 'ramp': return (k % 8) * 4 - 14;
+    case 'wave': return Math.round(18 * Math.sin(k * 0.7));
+    case 'offbeat': return k % 2 ? 18 : -10;
+    default: return 0;
+  }
+}
 function axRunning() {
   const now = performance.now();
   if (S.mode === 'fm' && S.fmCtl === 'arp') return now - P.lastSeen < 300;
@@ -1947,17 +2105,29 @@ setInterval(() => {
   const d = 60000 / S.bpm / p.rate, ahead = now + 150;
   if (AX.next < now - 200) AX.next = now + 10;
   while (AX.next < ahead) {
-    const k = AX.k++, kk = Math.floor(k / Math.max(1, S.axRep));
-    const skipMask = S.axMask && S.axMask[k % S.axMask.length] !== 'x', skipProb = Math.random() > p.prob;
-    if (!skipMask && !skipProb) {
-      let at = AX.next + (k % 2 === 1 ? p.swing * d * 0.66 : 0) + (S.axHuman ? (Math.random() - 0.5) * 2 * S.axHuman : 0);
-      let vel = p.vel + (S.axAcc > 0 && k % S.axAcc === 0 ? S.axAccAmt : 0) + (S.axVelH ? (Math.random() - 0.5) * 2 * S.axVelH : 0);
-      for (let n of axPick(ns, kk, p.pat)) {
+    const k = AX.k++;
+    if (S.axEvolve === 'off') AX.evo = null;
+    else if (k > 0 && k % Math.max(2, S.axEvolveN) === 0) axEvolve();
+    const pp = AX.evo ? Object.assign({}, p, { pat: AX.evo }) : p;
+    const kk = Math.floor(k / Math.max(1, S.axRep));
+    const on = axMaskOn(k, pp) && Math.random() <= pp.prob;
+    const ch = S.axOnMel ? S.ch : S.chArp;
+    const base = AX.next + (k % 2 === 1 ? pp.swing * d * 0.66 : 0) + (S.axHuman ? (Math.random() - 0.5) * 2 * S.axHuman : 0);
+    if (on) {
+      const vel = pp.vel + (S.axAcc > 0 && k % S.axAcc === 0 ? S.axAccAmt : 0) + axVelPat(k) + (S.axVelH ? (Math.random() - 0.5) * 2 * S.axVelH : 0);
+      const gate = Math.max(0.08, pp.gate * (1 - (S.axGateLfo / 100) * 0.5 * (1 + Math.sin(k * 0.6))));
+      const R = Math.max(1, Math.round(pp.ratchet || 1));
+      for (let n of axPick(ns, kk, pp.pat)) {
         if (n == null) continue;
-        if (S.axOctMode === 'rand') n += 12 * Math.floor(Math.random() * p.oct);
-        n += p.trans; if (S.axQuant) n = snap(n);
-        noteAt(S.axOnMel ? S.ch : S.chArp, Math.max(0, Math.min(127, n)), Math.max(1, Math.min(127, vel)), Math.max(performance.now(), at), Math.max(20, d * p.gate));
+        if (S.axOctMode === 'rand') n += 12 * Math.floor(Math.random() * pp.oct);
+        if (pp.octJump > 0 && Math.random() < pp.octJump) n += Math.random() < 0.5 ? 12 : -12;
+        n += pp.trans; if (S.axQuant) n = snap(n);
+        n = Math.max(0, Math.min(127, n));
+        for (let r = 0; r < R; r++) noteAt(ch, n, Math.max(1, Math.min(127, vel - r * 6)), Math.max(performance.now(), base + r * d / R), Math.max(20, d / R * gate));
       }
+    } else if (S.axGhost > 0 && Math.random() * 100 < S.axGhost) {
+      const n0 = ns[Math.floor(Math.random() * ns.length)] + pp.trans;
+      noteAt(ch, Math.max(0, Math.min(127, S.axQuant ? snap(n0) : n0)), Math.max(1, Math.round(pp.vel * 0.3)), Math.max(performance.now(), base), Math.max(20, d * 0.3));
     }
     AX.next += d;
   }
@@ -2028,6 +2198,7 @@ $('phSens').onclick = () => startSensors().then(() => { $('phStatus').textConten
 let NOCAM = false;
 const stagePhone = Phone3D($('view'));
 function nocamLoop() {
+  if (S.mode === 'phys') { requestAnimationFrame(nocamLoop); return; }
   const live = MO.on && MO.b != null && performance.now() - MO.evT < 1500;
   if (live) stagePhone.draw(MO.a, MO.b, MO.g); else { idleT += 0.012; stagePhone.draw(idleT * 40, 55 + Math.sin(idleT * 1.3) * 25, Math.sin(idleT) * 30, { note: 'activa los sensores' }); }
   const src = [...FM.held.keys(), ...AX.screen];
@@ -2170,6 +2341,12 @@ const CAM_SRC = [
   ['hdist', 'Dos manos: distancia entre ellas'], ['hang', 'Dos manos: inclinación de la línea'], ['hmidx', 'Dos manos: centro ↔'], ['hmidy', 'Dos manos: centro ↕'],
   ['cmov', 'Cámara: cuánto te mueves'], ['clum', 'Cámara: luz'],
   ['tilx', 'Teléfono: inclinar ↔'], ['tily', 'Teléfono: inclinar ↕'], ['tspd', 'Teléfono: movimiento'], ['tshk', 'Teléfono: sacudida']];
+{
+  const HF = [['x', 'izquierda ↔ derecha'], ['y', 'altura'], ['open', 'abrir ↔ cerrar'], ['pinch', 'pinza'], ['roll', 'girar la muñeca'], ['fing', 'dedos levantados'], ['spd', 'velocidad'], ['near', 'cercanía']];
+  for (const [side, label] of [['hL', 'Mano IZQUIERDA'], ['hR', 'Mano DERECHA']]) for (const [k, l] of HF) CAM_SRC.push([side + k, label + ': ' + l]);
+}
+CAM_SRC.push(['plx', 'Teléfono visto por la cámara: izquierda ↔ derecha'], ['ply', 'Teléfono visto por la cámara: altura'], ['pls', 'Teléfono visto por la cámara: tamaño (cercanía)']);
+CAM_SRC.push(['pbx', 'Físicas: posición media ↔'], ['pby', 'Físicas: altura media'], ['pbspd', 'Físicas: velocidad media'], ['pbhit', 'Físicas: choques por segundo']);
 const CAM_RT = [];     // estado en vivo por fila (no se guarda)
 const camLabel = (id) => (CAM_SRC.find((x) => x[0] === id) || [0, id])[1];
 function handFeat(h, pre, now) {
@@ -2192,6 +2369,9 @@ function camFeatures(hands, now) {
   FEAT.h1 = hands.length > 0; FEAT.h2 = hands.length > 1;
   if (hands[0]) handFeat(hands[0], 'h1', now);
   if (hands[1]) handFeat(hands[1], 'h2', now);
+  FEAT.hR = false; FEAT.hL = false;       // por lado de la pantalla: el vídeo va en espejo, así que es la mano derecha/izquierda del usuario
+  if (hands.length > 1) { handFeat(hands[0], 'hR', now); handFeat(hands[1], 'hL', now); FEAT.hR = FEAT.hL = true; }
+  else if (hands.length === 1) { if (palm(hands[0]).x >= 0.5) { handFeat(hands[0], 'hR', now); FEAT.hR = true; } else { handFeat(hands[0], 'hL', now); FEAT.hL = true; } }
   if (hands.length > 1) {
     const a = palm(hands[0]), b = palm(hands[1]), f = FEAT.v;
     f.hdist = clamp01(Math.hypot(a.x - b.x, (a.y - b.y) * VH / VW) / 0.8);
@@ -2230,6 +2410,8 @@ function camValue(src) {
   if (src[0] === 'c') return performance.now() - P.lastSeen < 1500 || src === 'clum' || src === 'cmov' ? (f[src] == null ? null : f[src]) : null;
   if (src.startsWith('h1') && !FEAT.h1) return null;
   if (src.startsWith('h2') && !FEAT.h2) return null;
+  if (src.startsWith('hR') && !FEAT.hR) return null;
+  if (src.startsWith('hL') && !FEAT.hL) return null;
   if (src.startsWith('hd') || src.startsWith('ha') || src.startsWith('hm')) { if (!FEAT.h2) return null; }
   return f[src] == null ? null : f[src];
 }
@@ -2249,8 +2431,10 @@ function camSend(now) {
     if (!m.on) continue;
     let v = camValue(m.src); if (v == null) continue;
     if (m.inv) v = 1 - v;
+    v = camShape(m, rt, v);
     rt.v = v;
     if (SW.row === i) continue;                 // mientras barre «solo este», no se mezcla
+    if (m.dest === 'int') { camInt(m, v); continue; }
     if (m.type === 'note') {
       if (!rt.on && v >= m.thr) { rt.on = true; camOut(m, [0x90 | m.ch, m.num & 127, Math.round(60 + 67 * v)]); }
       else if (rt.on && v < m.thr * 0.6) { rt.on = false; camOut(m, [0x80 | m.ch, m.num & 127, 0]); }
@@ -2279,33 +2463,61 @@ function camSweep(i) {
 }
 // ---- interfaz
 const el_ = (id) => document.getElementById(id);
-function camNew(src, dest, type, num, ch) { return { on: true, src, dest, type, num, ch: ch || 0, min: 0, max: 127, inv: false, thr: 0.6 }; }
+function camNew(src, dest, type, num, ch) { return { on: true, src, dest, type, num, ch: ch || 0, min: 0, max: 127, inv: false, thr: 0.6, curve: 'lin', steps: 0, smooth: 0, tgt: 'axRate' }; }
+
+const INT_T = [['axRate', 'Arpegio: velocidad (de blanca a 1/32)', 0, 7], ['axPat', 'Arpegio: patrón', 0, 15], ['axOct', 'Arpegio: octavas', 1, 4],
+  ['axGate', 'Arpegio: duración de las notas', 10, 100], ['axSwing', 'Arpegio: swing', 0, 100], ['axProb', 'Arpegio: probabilidad', 10, 100],
+  ['axTrans', 'Arpegio: transposición', -12, 12], ['axVel', 'Arpegio: fuerza', 20, 127], ['axRatchet', 'Arpegio: ratchet (repeticiones rápidas)', 1, 4],
+  ['axOctJump', 'Arpegio: saltos de octava', 0, 100], ['axEucK', 'Arpegio: pulsos del ritmo euclídeo', 1, 16], ['bpm', 'Tempo (bpm)', 60, 180]];
+function camShape(m, rt, v) {
+  if (m.curve === 'exp') v = v * v; else if (m.curve === 'log') v = Math.sqrt(v); else if (m.curve === 'sig') v = v * v * (3 - 2 * v);
+  if (m.steps > 1) v = Math.round(v * (m.steps - 1)) / (m.steps - 1);
+  const sm = Math.max(0, Math.min(0.95, (m.smooth || 0) / 100));
+  rt.s = rt.s == null ? v : rt.s + (v - rt.s) * (1 - sm);
+  return rt.s;
+}
+function camInt(m, v) {
+  const t = INT_T.find((x) => x[0] === m.tgt); if (!t) return;
+  const f = clamp01(m.min / 127 + v * (m.max - m.min) / 127), val = t[2] + f * (t[3] - t[2]);
+  if (m.tgt === 'bpm') { const b = Math.round(val); if (b !== S.bpm) { S.bpm = b; $('bpm').value = b; labels(); } return; }
+  AX.ext[m.tgt] = val;
+}
 function camUI() {
   const box = el_('cmList'); if (!box) return;
   box.innerHTML = '';
   if (!S.cm.length) box.innerHTML = '<p class="help">Aún no hay efectos. Usa una plantilla o «+ Añadir efecto».</p>';
+  const opt = (list, cur) => list.map(([v, l]) => '<option value="' + v + '"' + (String(cur) === String(v) ? ' selected' : '') + '>' + l + '</option>').join('');
+  const chs = Array.from({ length: 16 }, (_, k) => [k, 'Canal ' + (k + 1)]);
+  const num = (f, v, lo, hi, title) => '<input type="number" data-f="' + f + '" min="' + lo + '" max="' + hi + '" value="' + v + '" title="' + title + '">';
+  const sm = (t) => '<span style="color:var(--muted);font-size:13px">' + t + '</span>';
   S.cm.forEach((m, i) => {
+    if (m.curve == null) m.curve = 'lin';
+    if (m.steps == null) m.steps = 0;
+    if (m.smooth == null) m.smooth = 0;
+    if (!m.tgt) m.tgt = 'axRate';
     const r = document.createElement('div'); r.className = 'cmrow';
-    const opt = (list, cur) => list.map(([v, l]) => '<option value="' + v + '"' + (String(cur) === String(v) ? ' selected' : '') + '>' + l + '</option>').join('');
-    const chs = Array.from({ length: 16 }, (_, k) => [k, 'Canal ' + (k + 1)]);
+    const isInt = m.dest === 'int';
     r.innerHTML = '<div class="l1"><input type="checkbox" ' + (m.on ? 'checked' : '') + ' data-f="on" aria-label="Activo"><select data-f="src">' + opt(CAM_SRC, m.src) + '</select></div>'
-      + '<div class="l2"><select data-f="dest">' + opt([['vis', 'a Visuales'], ['syn', 'a Sintetizador']], m.dest) + '</select>'
-      + '<select data-f="type">' + opt([['cc', 'Control (CC)'], ['note', 'Nota (gatillo)'], ['pb', 'Pitch bend']], m.type) + '</select>'
-      + (m.type === 'pb' ? '' : '<input type="number" data-f="num" min="0" max="127" value="' + m.num + '" title="' + (m.type === 'note' ? 'Nota' : 'Número de CC') + '">')
-      + '<select data-f="ch">' + opt(chs, m.ch) + '</select></div>'
-      + '<div class="l2">' + (m.type === 'note' ? '<span style="color:var(--muted);font-size:13px">Dispara al pasar de</span><input type="number" data-f="thr" min="5" max="95" value="' + Math.round(m.thr * 100) + '"><span style="color:var(--muted);font-size:13px">%</span>'
-        : '<span style="color:var(--muted);font-size:13px">de</span><input type="number" data-f="min" min="0" max="127" value="' + m.min + '"><span style="color:var(--muted);font-size:13px">a</span><input type="number" data-f="max" min="0" max="127" value="' + m.max + '">')
-      + '<label class="inv"><input type="checkbox" data-f="inv" ' + (m.inv ? 'checked' : '') + '> Invertir</label>'
-      + '<button type="button" data-a="sweep"' + (SW.row === i ? ' class="go"' : '') + '>' + (SW.row === i ? '■ Parar barrido' : 'Solo este') + '</button>'
+      + '<div class="l2"><select data-f="dest">' + opt([['vis', 'a Visuales'], ['syn', 'a Sintetizador'], ['int', 'a un parámetro de la app']], m.dest) + '</select>'
+      + (isInt ? '<select data-f="tgt" style="flex:2 1 180px">' + opt(INT_T.map((t) => [t[0], t[1]]), m.tgt) + '</select>'
+        : '<select data-f="type">' + opt([['cc', 'Control (CC)'], ['note', 'Nota (gatillo)'], ['pb', 'Pitch bend']], m.type) + '</select>'
+          + (m.type === 'pb' ? '' : num('num', m.num, 0, 127, m.type === 'note' ? 'Nota' : 'Número de CC'))
+          + '<select data-f="ch">' + opt(chs, m.ch) + '</select>') + '</div>'
+      + '<div class="l2">' + (m.type === 'note' && !isInt ? sm('Dispara al pasar de') + num('thr', Math.round(m.thr * 100), 5, 95, 'Umbral') + sm('%')
+        : sm('de') + num('min', m.min, 0, 127, 'Mínimo') + sm('a') + num('max', m.max, 0, 127, 'Máximo'))
+      + '<label class="inv"><input type="checkbox" data-f="inv" ' + (m.inv ? 'checked' : '') + '> Invertir</label></div>'
+      + '<div class="l2"><select data-f="curve">' + opt([['lin', 'Curva lineal'], ['exp', 'Curva suave al inicio'], ['log', 'Curva rápida al inicio'], ['sig', 'Curva en S']], m.curve) + '</select>'
+      + sm('Escalones') + num('steps', m.steps, 0, 32, '0 = continuo') + sm('Suavizar') + num('smooth', m.smooth, 0, 95, 'Suavizado en %')
+      + (isInt ? '' : '<button type="button" data-a="sweep"' + (SW.row === i ? ' class="go"' : '') + '>' + (SW.row === i ? '■ Parar' : 'Solo este') + '</button>')
       + '<button type="button" data-a="del" aria-label="Quitar">✕</button></div>'
       + '<div class="meter"><i id="cmv' + i + '"></i></div>';
     r.addEventListener('input', (e) => {
       const t = e.target, f = t.dataset.f; if (!f) return;
       if (f === 'on' || f === 'inv') m[f] = t.checked;
-      else if (f === 'src' || f === 'dest' || f === 'type') m[f] = t.value;
+      else if (['src', 'dest', 'type', 'curve', 'tgt'].includes(f)) m[f] = t.value;
       else if (f === 'thr') m.thr = Math.max(0.05, Math.min(0.95, Number(t.value) / 100));
       else m[f] = Number(t.value);
-      save(); if (f === 'type') camUI();
+      CAM_RT[i] = null; save(); if (f === 'type' || f === 'dest') camUI();
     });
     r.addEventListener('click', (e) => {
       const a = e.target.dataset && e.target.dataset.a;
@@ -2360,6 +2572,316 @@ function visFill() {
       : 'No veo ningún puerto para los visuales. En Windows crea uno con <b>loopMIDI</b> (un puerto, por ejemplo «PhoneMIDI-visuales») y elígelo aquí; Trail Editor y Esfir lo leen como entrada MIDI.';
     S.cm.forEach((m, i) => { const b = el_('cmv' + i), rt = CAM_RT[i]; if (b) b.style.width = (rt && m.on ? Math.round(rt.v * 100) : 0) + '%'; });
   }, 150);
+}
+
+
+// ---------------------------------------------------------------- cámara rápida, botones aéreos y pantalla completa
+function camConstraints() {
+  const q = { fast: [640, 480, 30], normal: [1280, 720, 30], high: [1920, 1080, 30] }[S.camQ] || [640, 480, 30];
+  return { width: { ideal: q[0] }, height: { ideal: q[1] }, frameRate: { ideal: q[2], max: 60 }, facingMode: S.camFace === 'environment' ? 'environment' : 'user' };
+}
+function applyRecog() {
+  if (!det) return;
+  const c = { strict: 0.65, normal: 0.5, sensitive: 0.35 }[S.recog] || 0.5;
+  try { det.setOptions({ numHands: S.nHands === 1 ? 1 : 2, minHandDetectionConfidence: c, minHandPresenceConfidence: c, minTrackingConfidence: Math.max(0.3, c - 0.05) }); }
+  catch (e) { console.warn('setOptions', e); }
+}
+async function camRestart() {
+  const st = document.getElementById('camStats');
+  if (!video) { st.textContent = 'La cámara se aplicará al pulsar «Empezar».'; return; }
+  try {
+    const old = video.srcObject; if (old) old.getTracks().forEach((t) => t.stop());
+    await initCamera(); lastVT = -1; applyRecog(); st.textContent = 'Cámara cambiada.';
+  } catch (e) { st.textContent = 'No se pudo cambiar la cámara: ' + (e && e.message ? e.message : e); }
+}
+// botones aéreos: tamaño (a mano o automático según la pantalla). Se cambian los cuadros que usan el dibujo y la detección.
+const OMNI0 = Object.assign({}, OMNI_BOX), PLATE0 = Object.assign({}, PLATE);
+function abEff() {
+  const w = document.getElementById('stage').clientWidth || 640;
+  const auto = S.abAuto ? Math.max(0.85, Math.min(1.6, 520 / w)) : 1;
+  return auto * S.abScale / 100;
+}
+function applyAB() {
+  const k = abEff();
+  const fit = (b0, b, lo, hi) => {
+    const w = Math.min(hi - lo, b0.w * k), h = Math.min(0.98, b0.h * k), cx = b0.x + b0.w / 2, cy = b0.y + b0.h / 2;
+    b.w = w; b.h = h; b.x = Math.max(lo, Math.min(hi - w, cx - w / 2)); b.y = Math.max(0.01, Math.min(0.99 - h, cy - h / 2));
+  };
+  const mir = (b) => (S.omniSwap ? Object.assign({}, b, { x: 1 - b.x - b.w }) : b);
+  if (S.omniSwap) { fit(mir(OMNI0), OMNI_BOX, 0.42, 0.99); fit(mir(PLATE0), PLATE, 0.01, 0.4); }
+  else { fit(OMNI0, OMNI_BOX, 0.01, 0.58); fit(PLATE0, PLATE, 0.6, 0.99); }
+}
+function abLabels() {
+  const set = (id, t) => { const e = document.getElementById(id); if (e) e.textContent = t; };
+  set('abScaleV', S.abScale + '%' + (S.abAuto ? ' (×' + abEff().toFixed(2) + ' con el ajuste automático)' : ''));
+  set('abOpacityV', S.abOpacity + '%'); set('dimV', S.dim + '%');
+}
+document.addEventListener('input', (e) => { if (['abAuto', 'abScale', 'abOpacity', 'dim', 'omniSwap'].includes(e.target.id)) { applyAB(); abLabels(); } if (['recog', 'nHands'].includes(e.target.id)) applyRecog(); });
+window.addEventListener('resize', () => { applyAB(); abLabels(); });
+applyAB(); abLabels();
+document.getElementById('camApply').onclick = camRestart;
+// pantalla completa (en la app, con la barra del sistema oculta y en horizontal)
+function setFs(on) {
+  document.body.classList.toggle('fs', on);
+  if (on) document.body.classList.remove('sheet-open');
+  if (window.PhoneMIDI && window.PhoneMIDI.setFullscreen) { try { window.PhoneMIDI.setFullscreen(on); } catch (e) { /* sin puente */ } }
+  else {
+    const d = document, root = d.documentElement;
+    if (on) { try { const pr = (root.requestFullscreen || root.webkitRequestFullscreen || function () {}).call(root); if (pr && pr.catch) pr.catch(() => {}); } catch (e) { /* denegado */ } try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) { /* no permitido */ } }
+    else { try { if (d.fullscreenElement) d.exitFullscreen(); } catch (e) { /* ya salió */ } try { screen.orientation.unlock(); } catch (e) { /* no bloqueado */ } }
+  }
+  setTimeout(() => { applyAB(); abLabels(); }, 200);
+}
+const fsToggle = () => setFs(!document.body.classList.contains('fs'));
+document.getElementById('qFs').onclick = fsToggle;
+document.getElementById('fsBtn').onclick = fsToggle;
+document.getElementById('fsExit').onclick = () => setFs(false);
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('fs') && !window.PhoneMIDI) { document.body.classList.remove('fs'); applyAB(); } });
+window.pmFsExit = () => setFs(false);   // lo llama el botón «atrás» de Android
+window.pmFsOn = () => document.body.classList.contains('fs');
+// ayuda en pantalla: poca luz, mano lejos, no se ve la mano
+setInterval(() => {
+  const h = document.getElementById('camHint'), started = document.getElementById('start').style.display === 'none';
+  if (!started || !video || !det || document.body.classList.contains('nocam')) { h.style.display = 'none'; return; }
+  const lum = FEAT.v.clum, seen = performance.now() - P.lastSeen < 700;
+  let msg = '';
+  if (lum != null && lum < 0.18) msg = 'Poca luz: acércate a una ventana o enciende una lámpara';
+  else if (!seen) msg = 'No veo la mano: ponla de frente, con la palma abierta, a 40–80 cm';
+  else if (FEAT.h1 && FEAT.v.h1near != null && FEAT.v.h1near < 0.1) msg = 'La mano está lejos: acércala un poco';
+  h.textContent = msg; h.style.display = msg ? 'block' : 'none';
+  const st = document.getElementById('camStats');
+  if (st && document.querySelector('.pane.show') && document.querySelector('.pane.show').dataset.pane === 'sound') st.textContent = delegate + ' · detección ' + detMs.toFixed(0) + ' ms · ' + fps.toFixed(0) + ' fps · ' + VW + '×' + VH;
+}, 400);
+
+
+// ---- etiquetas de los deslizadores nuevos y exportar / importar
+{
+  const L = { axEucK: '', axEucN: '', axEucRot: '', axEvolveN: ' pasos', axRatchet: '×', axOctJump: '%', axGhost: '%', axGateLfo: '%' };
+  const upd = () => { for (const [id, u] of Object.entries(L)) { const e = document.getElementById(id + 'V'); if (e) e.textContent = S[id] + u; } };
+  document.addEventListener('input', upd); upd();
+  const msg = (t) => { document.getElementById('cfgMsg').textContent = t; };
+  document.getElementById('cfgExp').onclick = () => { document.getElementById('cfgBox').value = JSON.stringify(S); document.getElementById('cfgBox').select(); try { navigator.clipboard.writeText(JSON.stringify(S)); msg('Copiada al portapapeles.'); } catch (e) { msg('Selecciónala y cópiala.'); } };
+  document.getElementById('cfgImp').onclick = () => {
+    try { const o = JSON.parse(document.getElementById('cfgBox').value); if (!o || typeof o !== 'object') throw new Error('no es una configuración'); Object.assign(S, o); save(); msg('Importada. Recargando…'); setTimeout(() => location.reload(), 500); }
+    catch (e) { msg('No se pudo importar: ' + e.message); }
+  };
+  document.getElementById('cfgReset').onclick = () => { if (confirm('¿Restablecer toda la configuración?')) { try { localStorage.removeItem('pm-manos'); } catch (e) { /* sin almacenamiento */ } location.reload(); } };
+}
+
+
+// ---------------------------------------------------------------- teléfono localizado por la cámara (detector de objetos)
+const PD_MODEL = 'https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite';
+var PLOC = { t: 0, x: 0.5, y: 0.5, w: 0.1, h: 0.2, score: 0, seen: false };
+var PD = null, pdBusy = false, pdN = 0, ar3d = null, arCv = null;
+const plocSay = (t) => { const e = document.getElementById('plocInfo'); if (e) e.textContent = t; };
+async function pdInit() {
+  if (PD || pdBusy) return;
+  if (!window.__mp || !window.__mpFiles) { plocSay('Primero pulsa «Empezar» para arrancar la cámara.'); return; }
+  pdBusy = true; plocSay('Cargando el detector de objetos…');
+  for (const dl of ['GPU', 'CPU']) {
+    try {
+      PD = await window.__mp.ObjectDetector.createFromOptions(window.__mpFiles, { baseOptions: { modelAssetPath: PD_MODEL, delegate: dl },
+        runningMode: 'VIDEO', scoreThreshold: 0.2, maxResults: 4, categoryAllowlist: ['cell phone'] });
+      plocSay('Buscando el teléfono… (' + dl + ')'); break;
+    } catch (e) { plocSay('No se pudo cargar el detector (' + dl + '): ' + (e && e.message ? e.message : e)); }
+  }
+  pdBusy = false;
+}
+function pdStep(now) {
+  if (!S.plocOn) return;
+  if (!PD) { pdInit(); return; }
+  if ((pdN++ % 4) !== 0 || !video || !video.videoWidth) return;
+  try {
+    const r = PD.detectForVideo(video, now), d = (r.detections || [])[0];
+    if (d && d.boundingBox) {
+      const b = d.boundingBox, nx = 1 - (b.originX + b.width / 2) / VW, ny = (b.originY + b.height / 2) / VH, a = PLOC.seen ? 0.55 : 1;
+      PLOC.x += (nx - PLOC.x) * a; PLOC.y += (ny - PLOC.y) * a; PLOC.w = b.width / VW; PLOC.h = b.height / VH;
+      PLOC.score = d.categories && d.categories[0] ? d.categories[0].score : 0; PLOC.t = now; PLOC.seen = true;
+      plocSay('Teléfono visto (' + Math.round(PLOC.score * 100) + '%).');
+    } else if (now - PLOC.t > 600) { PLOC.seen = false; plocSay('No veo el teléfono: ponlo de frente, sin taparlo con la mano.'); }
+  } catch (e) { /* fotograma sin datos */ }
+  const f = FEAT.v;
+  if (PLOC.seen) { f.plx = clamp01(PLOC.x); f.ply = clamp01(1 - PLOC.y); f.pls = clamp01(PLOC.h * 2); } else { f.plx = f.ply = f.pls = undefined; }
+}
+function drawPhoneLoc() {
+  if (!S.plocOn || !PLOC.seen) return;
+  const W = cv.width, H = cv.height, w = PLOC.w * W, h = PLOC.h * H, x = PLOC.x * W - w / 2, y = PLOC.y * H - h / 2;
+  g.save(); g.globalAlpha = 1;
+  g.lineWidth = 3; g.strokeStyle = '#6cc6ff'; g.beginPath(); g.roundRect(x, y, w, h, 10); g.stroke();
+  g.fillStyle = 'rgba(108,198,255,0.18)'; g.fill();
+  g.font = `600 ${Math.max(12, H / 40)}px system-ui`; g.fillStyle = '#6cc6ff'; g.textAlign = 'left'; g.fillText('📱 teléfono', x, Math.max(14, y - 8));
+  if (S.plocAR && telLive()) {
+    if (!arCv) { arCv = document.createElement('canvas'); arCv.style.cssText = 'position:fixed;left:-9999px;top:0;width:256px;height:256px'; document.body.appendChild(arCv); ar3d = Phone3D(arCv); }
+    ar3d.draw(0, telBeta(), telGamma());
+    const sz = Math.max(w, h) * 1.9; g.drawImage(arCv, PLOC.x * W - sz / 2, PLOC.y * H - sz / 2, sz, sz);
+  }
+  g.restore();
+}
+document.addEventListener('input', (e) => { if (e.target.id === 'plocOn' && S.plocOn) pdInit(); });
+
+// ---------------------------------------------------------------- físicas musicales
+var PHY = { on: false, balls: [], pads: [], flashes: [], hits: [], last: 0, lastNote: '', drag: null, rainT: 0, gsrc: '', m: { x: 0.5, y: 0.5, spd: 0, hit: 0 } };
+const PHW = 1000;
+const phyH = () => PHW * (cv.height / Math.max(1, cv.width));
+const physHue = (i) => (i * 47 + 140) % 360;
+const physDeg = (frac) => Math.max(0, Math.min(degrees() - 1, Math.floor(frac * degrees())));
+function physNote(frac, speed) {
+  const note = noteFor(physDeg(clamp01(frac))), vel = Math.max(20, Math.min(127, Math.round(S.phVel * (0.35 + Math.min(1, speed / 900) * 0.65))));
+  noteAt(S.ch, note, vel, performance.now(), S.phDur);
+  PHY.hits.push(performance.now()); PHY.lastNote = noteName(note);
+  return note;
+}
+function physBall(x, y, vx, vy) {
+  const b = { x, y, vx, vy, r: S.phR * 1.2, hue: physHue(PHY.balls.length + (PHY.cnt = (PHY.cnt || 0) + 1)), cd: {}, age: 0, held: false, ring: [] };
+  PHY.balls.push(b); if (PHY.balls.length > 24) PHY.balls.shift();
+  return b;
+}
+function physReset() {
+  const H = phyH(); PHY.balls = []; PHY.pads = []; PHY.flashes = []; PHY.rainT = 0;
+  if (S.phMode === 'single') physBall(PHW * 0.5, H * 0.3, 120, 0);
+  else if (S.phMode === 'swarm') for (let i = 0; i < S.phN; i++) physBall(PHW * (0.15 + 0.7 * Math.random()), H * (0.15 + 0.5 * Math.random()), (Math.random() - 0.5) * 500, (Math.random() - 0.5) * 300);
+  else if (S.phMode === 'orbit') for (let i = 0; i < S.phN; i++) { const a = i / S.phN * Math.PI * 2, rr = 160 + 70 * (i % 3); physBall(PHW / 2 + Math.cos(a) * rr, H / 2 + Math.sin(a) * rr, -Math.sin(a) * 300, Math.cos(a) * 300); }
+  const np = S.phMode === 'single' || S.phMode === 'swarm' ? S.phPads : 0;
+  for (let i = 0; i < np; i++) PHY.pads.push({ x: PHW * (0.2 + 0.6 * ((i * 0.618) % 1)), y: H * (0.18 + 0.5 * ((i * 0.382 + 0.3) % 1)), r: S.phR * 2.2, f: (i + 0.5) / np, pulse: 0 });
+}
+function physEnter() {
+  if (S.mode === 'phys') {
+    if (!PHY.on) { PHY.on = true; PHY.last = performance.now(); physReset(); try { if (typeof MO !== 'undefined' && !MO.on) startSensors(); } catch (e) { /* sin sensores */ } requestAnimationFrame(physLoop); }
+  } else PHY.on = false;
+}
+function physGravity() {
+  const now = performance.now(), rot = S.phRot === 'auto' ? null : Number(S.phRot);
+  let ax = 0, ay = 0, src = 'abajo (sin sensores)', dev = false;
+  if (typeof MO !== 'undefined' && MO.on && MO.g != null && now - MO.evT < 1500) { ax = Math.sin(MO.g * Math.PI / 180); ay = Math.sin(MO.b * Math.PI / 180); src = 'sensores de este móvil'; dev = true; }
+  else if (telLive()) { ax = -(2 * TEL.v[0] - 1); ay = 2 * TEL.v[1] - 1; src = 'tu móvil por Bluetooth'; }
+  else { ay = 0.7; }
+  if (Math.hypot(ax, ay) < 0.04 && src !== 'abajo (sin sensores)') { ax = ay = 0; }
+  const ang = rot != null ? rot : (dev && screen.orientation ? screen.orientation.angle : 0);
+  let u = ax, v = ay;
+  if (ang === 90) { u = ay; v = -ax; } else if (ang === 180) { u = -ax; v = -ay; } else if (ang === 270) { u = -ay; v = ax; }
+  PHY.gsrc = src;
+  return [u, v];
+}
+function physStep(dt) {
+  const H = phyH(), [gx, gy] = physGravity(), G = 1400 * S.phGrav / 100, rest = S.phRest / 100, now = performance.now(), B = PHY.balls;
+  const shk = telLive() ? TEL.v[3] : (typeof MO !== 'undefined' && MO.on ? Math.min(1, MO.accMag / 20) : 0);
+  if (S.phMode === 'rain') {
+    PHY.rainT += dt;
+    if (PHY.rainT > 0.45 && B.length < Math.max(2, S.phN * 2)) { PHY.rainT = 0; physBall(PHW * (0.08 + 0.84 * Math.random()), S.phR * 1.2 + 2, (Math.random() - 0.5) * 80, 60); }
+    for (let i = B.length - 1; i >= 0; i--) if (B[i].age > 14) B.splice(i, 1);
+  }
+  for (const b of B) {
+    if (b.held) continue;
+    let ax = gx * G, ay = gy * G;
+    if (S.phMode === 'orbit') {
+      const dx = PHW / 2 - b.x, dy = H / 2 - b.y, d = Math.hypot(dx, dy) + 1, k = 95000 / (d + 80);
+      ax = gx * G * 0.3 + dx / d * k; ay = gy * G * 0.3 + dy / d * k;
+      [150, 260, 380].forEach((rr, ri) => { const out = d > rr; if (b.ring[ri] != null && b.ring[ri] !== out && S.phWall) { physNote(((Math.atan2(dy, dx) / (Math.PI * 2) + 1.5) % 1 + ri / 3) % 1, Math.hypot(b.vx, b.vy)); PHY.flashes.push({ x: b.x, y: b.y, r: 0, hue: b.hue }); } b.ring[ri] = out; });
+    }
+    b.vx += ax * dt; b.vy += ay * dt;
+    if (shk > 0.55) { b.vx += (Math.random() - 0.5) * 9000 * shk * dt; b.vy += (Math.random() - 0.5) * 9000 * shk * dt; }
+    const damp = Math.pow(1 - S.phDrag / 1000, dt * 60); b.vx *= damp; b.vy *= damp;
+    b.x += b.vx * dt; b.y += b.vy * dt; b.age += dt;
+    const wall = (side, frac, sp) => { if (sp > 60 && S.phWall && (!b.cd[side] || now - b.cd[side] > 90)) { b.cd[side] = now; physNote(frac, sp); PHY.flashes.push({ x: b.x, y: b.y, r: 0, hue: b.hue }); } };
+    if (b.x < b.r) { b.x = b.r; if (b.vx < 0) { const sp = -b.vx; b.vx = sp * rest; wall('L', 1 - b.y / H, sp); } }
+    if (b.x > PHW - b.r) { b.x = PHW - b.r; if (b.vx > 0) { const sp = b.vx; b.vx = -sp * rest; wall('R', 1 - b.y / H, sp); } }
+    if (b.y < b.r) { b.y = b.r; if (b.vy < 0) { const sp = -b.vy; b.vy = sp * rest; wall('T', b.x / PHW, sp); } }
+    if (b.y > H - b.r) { b.y = H - b.r; if (b.vy > 0) { const sp = b.vy; b.vy = -sp * rest; wall('B', b.x / PHW, sp); } }
+    for (const p of PHY.pads) {   // botones fijos: rebotan con un empujón
+      const dx = b.x - p.x, dy = b.y - p.y, d = Math.hypot(dx, dy), md = b.r + p.r;
+      if (d < md && d > 0) {
+        const nx = dx / d, ny = dy / d, vn = b.vx * nx + b.vy * ny;
+        b.x = p.x + nx * md; b.y = p.y + ny * md;
+        if (vn < 0) { b.vx -= 2.1 * vn * nx; b.vy -= 2.1 * vn * ny; const sp = Math.hypot(b.vx, b.vy); if (!b.cd['p' + p.f] || now - b.cd['p' + p.f] > 90) { b.cd['p' + p.f] = now; physNote(p.f, Math.max(sp, 250)); p.pulse = 1; } }
+      }
+    }
+  }
+  for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) {   // choques entre bolas
+    const a = B[i], c = B[j], dx = c.x - a.x, dy = c.y - a.y, d = Math.hypot(dx, dy), md = a.r + c.r;
+    if (d < md && d > 0) {
+      const nx = dx / d, ny = dy / d, ov = (md - d) / 2;
+      if (!a.held) { a.x -= nx * ov; a.y -= ny * ov; } if (!c.held) { c.x += nx * ov; c.y += ny * ov; }
+      const rv = (c.vx - a.vx) * nx + (c.vy - a.vy) * ny;
+      if (rv < 0) {
+        const ma = a.r * a.r, mc = c.r * c.r, jj = -(1 + rest) * rv / (1 / ma + 1 / mc);
+        a.vx -= jj / ma * nx; a.vy -= jj / ma * ny; c.vx += jj / mc * nx; c.vy += jj / mc * ny;
+        const key = 'b' + j;
+        if (S.phBall && -rv > 80 && (!a.cd[key] || now - a.cd[key] > 90)) { a.cd[key] = now; physNote((a.x + c.x) / 2 / PHW, -rv); PHY.flashes.push({ x: (a.x + c.x) / 2, y: (a.y + c.y) / 2, r: 0, hue: a.hue }); }
+      }
+    }
+  }
+  for (const p of PHY.pads) p.pulse = Math.max(0, p.pulse - dt * 3);
+  for (const f of PHY.flashes) f.r += dt * 260;
+  PHY.flashes = PHY.flashes.filter((f) => f.r < 70);
+  PHY.hits = PHY.hits.filter((t) => now - t < 1000);
+  // medidas para el mapeo de Efectos
+  const n = Math.max(1, B.length);
+  let sx = 0, sy = 0, ss = 0; for (const b of B) { sx += b.x; sy += b.y; ss += Math.hypot(b.vx, b.vy); }
+  const m = PHY.m; m.x += (sx / n / PHW - m.x) * 0.3; m.y += ((1 - sy / n / H) - m.y) * 0.3; m.spd += (clamp01(ss / n / 900) - m.spd) * 0.3; m.hit += (clamp01(PHY.hits.length / 8) - m.hit) * 0.3;
+  const f = FEAT.v; f.pbx = m.x; f.pby = m.y; f.pbspd = m.spd; f.pbhit = m.hit;
+}
+function physDraw(now) {
+  const W = cv.width, Hc = cv.height, k = W / PHW, H = phyH();
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
+  g.fillStyle = S.phTrail ? 'rgba(7,8,13,0.22)' : '#07080d'; g.fillRect(0, 0, W, Hc);
+  g.save(); g.scale(k, k); g.textAlign = 'center'; g.textBaseline = 'middle';
+  if (S.phMode === 'rain') {   // teclado inferior
+    const n = degrees();
+    for (let i = 0; i < n; i++) { g.fillStyle = i % 2 ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.09)'; g.fillRect(PHW * i / n, H - 26, PHW / n - 2, 26); }
+  }
+  if (S.phMode === 'orbit') { g.strokeStyle = 'rgba(255,255,255,0.12)'; g.lineWidth = 2; [150, 260, 380].forEach((rr) => { g.beginPath(); g.arc(PHW / 2, H / 2, rr, 0, 7); g.stroke(); }); g.fillStyle = 'rgba(184,164,255,0.5)'; g.beginPath(); g.arc(PHW / 2, H / 2, 14, 0, 7); g.fill(); }
+  for (const p of PHY.pads) {
+    g.beginPath(); g.arc(p.x, p.y, p.r * (1 + p.pulse * 0.15), 0, 7);
+    g.fillStyle = `rgba(184,164,255,${0.18 + p.pulse * 0.6})`; g.fill(); g.lineWidth = 4; g.strokeStyle = `rgba(184,164,255,${0.55 + p.pulse * 0.45})`; g.stroke();
+    g.fillStyle = '#fff'; g.font = '600 26px system-ui'; g.fillText(noteName(noteFor(physDeg(p.f))), p.x, p.y);
+  }
+  for (const f of PHY.flashes) { g.beginPath(); g.arc(f.x, f.y, f.r, 0, 7); g.lineWidth = 4; g.strokeStyle = `hsla(${f.hue},90%,70%,${1 - f.r / 70})`; g.stroke(); }
+  for (const b of PHY.balls) {
+    const gr = g.createRadialGradient(b.x - b.r * 0.3, b.y - b.r * 0.3, b.r * 0.1, b.x, b.y, b.r);
+    gr.addColorStop(0, `hsl(${b.hue},95%,82%)`); gr.addColorStop(1, `hsl(${b.hue},80%,48%)`);
+    g.beginPath(); g.arc(b.x, b.y, b.r, 0, 7); g.fillStyle = gr; g.fill();
+    g.lineWidth = 2; g.strokeStyle = 'rgba(255,255,255,0.6)'; g.stroke();
+  }
+  g.restore();
+  const bn = document.getElementById('bignote'); bn.textContent = PHY.lastNote || '·'; bn.classList.toggle('on', PHY.hits.length > 0 && now - PHY.hits[PHY.hits.length - 1] < 300);
+  const info = document.getElementById('phyInfo'); if (info && now - (PHY.infoT || 0) > 400) { PHY.infoT = now; info.textContent = 'Gravedad: ' + PHY.gsrc + ' · ' + PHY.balls.length + ' bolas'; }
+}
+function physFit() {
+  const r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1), w = Math.max(200, Math.round(r.width * dpr)), h = Math.max(120, Math.round(r.height * dpr));
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+}
+function physLoop(now) {
+  if (!PHY.on) return;
+  physFit();
+  const dt = Math.min(1 / 30, Math.max(0.001, (now - PHY.last) / 1000)); PHY.last = now;
+  for (let i = 0; i < 3; i++) physStep(dt / 3);
+  physDraw(now);
+  if (!video || !det) camSend(now);     // sin cámara, los mapeos de Efectos siguen con las físicas
+  requestAnimationFrame(physLoop);
+}
+{
+  const stage = document.getElementById('stage');
+  const pt = (e) => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * PHW, y: (e.clientY - r.top) / r.height * phyH() }; };
+  stage.addEventListener('pointerdown', (e) => {
+    if (S.mode !== 'phys' || e.target.closest('button')) return;
+    const p = pt(e), b = physBall(p.x, p.y, 0, 0); b.held = true;
+    PHY.drag = { b, lx: p.x, ly: p.y, lt: performance.now(), vx: 0, vy: 0 };
+    try { stage.setPointerCapture(e.pointerId); } catch (x) { /* sin captura */ }
+  });
+  stage.addEventListener('pointermove', (e) => {
+    const d = PHY.drag; if (!d) return;
+    const p = pt(e), now = performance.now(), dt = Math.max(0.008, (now - d.lt) / 1000);
+    d.vx = (p.x - d.lx) / dt * 0.6 + d.vx * 0.4; d.vy = (p.y - d.ly) / dt * 0.6 + d.vy * 0.4;
+    d.b.x = p.x; d.b.y = p.y; d.lx = p.x; d.ly = p.y; d.lt = now;
+  });
+  const up = () => { const d = PHY.drag; if (!d) return; d.b.held = false; d.b.vx = Math.max(-2500, Math.min(2500, d.vx)); d.b.vy = Math.max(-2500, Math.min(2500, d.vy)); PHY.drag = null; };
+  stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+  document.getElementById('physAdd').onclick = () => physBall(PHW * (0.2 + 0.6 * Math.random()), S.phR * 2, (Math.random() - 0.5) * 400, 0);
+  document.getElementById('physReset').onclick = physReset;
+  document.getElementById('physKick').onclick = () => { for (const b of PHY.balls) { b.vx += (Math.random() - 0.5) * 1400; b.vy += (Math.random() - 0.7) * 1400; } };
+  const L = { phN: '', phR: ' px', phRest: '%', phGrav: '%', phDrag: '', phPads: '', phDur: ' ms', phVel: '' };
+  const upd = () => { for (const [id, u] of Object.entries(L)) { const e = document.getElementById(id + 'V'); if (e) e.textContent = S[id] + u; } };
+  document.addEventListener('input', (e) => { upd(); if (['phMode', 'phN', 'phPads', 'phR'].includes(e.target.id) && PHY.on) physReset(); }); upd();
 }
 
 window.__pm = { S, P, processHands, allOff, setOutputsForTest: (fake) => { midi = fake; listOutputs(); } };
