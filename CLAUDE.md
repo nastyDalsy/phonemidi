@@ -84,3 +84,6 @@
   (`PD` = MediaPipe ObjectDetector "cell phone", model fetched from storage.googleapis.com on a PC; draws a box and
   the 3D phone with its tilt over the camera image; sources `plx/ply/pls`). `window.__mp`/`__mpFiles` are set in
   `initDetector`.
+- `patch_ewi.py`: "Entrada MIDI · modo EWI" card in the Conexión tab of the web page: choose the MIDI input (auto = the EWI if
+  seen), and in EWI mode translate it like `EwiBridge.java` (breath CC2/aftertouch → CC11/74/7/1, channel, transpose, velocity
+  mode, bend). Settings are `S.ewi*`. Inside the app the card only points to the native Conexión tab.
