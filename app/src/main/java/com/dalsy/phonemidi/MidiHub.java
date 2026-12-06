@@ -47,7 +47,7 @@ public class MidiHub {
         ble = new BlePeripheral(c, () -> listener.onChanged());
     }
 
-    public void send(byte[] msg) {
+    public synchronized void send(byte[] msg) {
         ble.send(msg);
         for (Out o : outs) {
             try {

@@ -130,6 +130,9 @@ public class MainActivity extends Activity {
     private CamView camView;
     private TextView camCaption;
     private TextView connLine, sceneHelp;
+    private TextView ewiLine;
+    private ProgressBar ewiBar;
+    private EwiBridge ewi;
     private final ArrayList<Button> sceneBtns = new ArrayList<>();
     private final ArrayList<Mapping> playMaps = new ArrayList<>();
     private final ArrayList<ProgressBar> playBars = new ArrayList<>();
@@ -155,6 +158,7 @@ public class MainActivity extends Activity {
         hub = core.hub;
         maps = core.maps;
         melody = core.melody;
+        ewi = core.ewi;
         core.onHubChanged = this::updateStatus;
         if (!core.loaded) {
             loadMaps();
@@ -178,6 +182,7 @@ public class MainActivity extends Activity {
         super.onResume();
         core.onHubChanged = this::updateStatus;
         core.start();
+        ewi.autoFind();
         applyNeeds();
         if (bgOn()) startPlayService();
         ticking = true;
@@ -433,7 +438,10 @@ public class MainActivity extends Activity {
         public void run() {
             if (!ticking) return;
             tickCount++;
-            if (tickCount % 4 == 0) updateBars();
+            if (tickCount % 4 == 0) {
+                updateBars();
+                updateEwi();
+            }
             if (tickCount % 60 == 0) updateStatus();
             ui.postDelayed(this, 15);
         }
@@ -446,6 +454,7 @@ public class MainActivity extends Activity {
     /** All notes off + all sound off on every channel, for stuck notes. */
     private void panic() {
         releaseHeldNotes();
+        ewi.releaseNotes();
         for (int ch = 0; ch < 16; ch++) {
             hub.send(new byte[]{(byte) (0xB0 | ch), 123, 0});
             hub.send(new byte[]{(byte) (0xB0 | ch), 120, 0});
@@ -628,6 +637,26 @@ public class MainActivity extends Activity {
         bgBtn.setAllCaps(false);
         bgBtn.setOnClickListener(v -> toggleBackground());
         root.addView(bgBtn);
+
+        // ---- EWI (wind controller over USB-C OTG)
+        root.addView(label("EWI · VIENTO POR USB → FM-1"));
+        ewiLine = new TextView(this);
+        ewiLine.setTextSize(14);
+        ewiLine.setPadding(dp(4), 0, dp(4), dp(4));
+        root.addView(ewiLine);
+        ewiBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        ewiBar.setMax(127);
+        root.addView(ewiBar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(10)));
+        LinearLayout rowE = new LinearLayout(this);
+        Button ewiConn = new Button(this);
+        ewiConn.setText("Conectar EWI (USB)");
+        ewiConn.setOnClickListener(v -> showEwiConnect());
+        Button ewiSet = new Button(this);
+        ewiSet.setText("Ajustes EWI");
+        ewiSet.setOnClickListener(v -> showEwiSettings());
+        rowE.addView(ewiConn, weight());
+        rowE.addView(ewiSet, weight());
+        root.addView(rowE);
 
         // ---- scenes
         sceneBtns.clear();
@@ -1346,6 +1375,7 @@ public class MainActivity extends Activity {
 
     private void updateStatus() {
         if (status == null) return;
+        updateEwi();
         if (!hub.outs.isEmpty()) {
             connLine.setText("● Conectado: " + hub.outs.get(0).name);
             connLine.setTextColor(0xFF7CE0B0);
@@ -1397,6 +1427,129 @@ public class MainActivity extends Activity {
                 ? "Micrófono → salida de audio: SÍ" : "Micrófono → salida de audio: NO");
     }
 
+    // ------------------------------------------------------------ EWI
+
+    private void updateEwi() {
+        if (ewiLine == null) return;
+        if (ewi.isConnected()) {
+            boolean live = SystemClock.uptimeMillis() - ewi.lastMsgAt < 1500;
+            String dest = EwiBridge.DEST_CC[ewi.dest] < 0 ? "soplido ignorado"
+                    : "soplido → CC" + EwiBridge.DEST_CC[ewi.dest];
+            ewiLine.setText("● " + ewi.deviceName + " · canal " + (ewi.channel + 1) + " · " + dest
+                    + (ewi.lastNote >= 0 ? " · " + noteName(ewi.lastNote) : "")
+                    + (live ? "" : "\n(sopla para comprobar que llega)"));
+            ewiLine.setTextColor(0xFF7CE0B0);
+            ewiBar.setVisibility(View.VISIBLE);
+            ewiBar.setProgress(ewi.breathOut);
+        } else {
+            ewiLine.setText("○ Sin EWI — conéctalo al teléfono con un cable / adaptador USB-C OTG. "
+                    + "El FM-1 va por Bluetooth («Conectar FM-1 / USB»).");
+            ewiLine.setTextColor(0xFFB8B8C8);
+            ewiBar.setVisibility(View.GONE);
+        }
+    }
+
+    private void showEwiConnect() {
+        final ArrayList<String> labels = new ArrayList<>();
+        final ArrayList<Runnable> acts = new ArrayList<>();
+        if (ewi.isConnected()) {
+            labels.add("✕ Desconectar " + ewi.deviceName);
+            acts.add(ewi::close);
+        }
+        for (final MidiDeviceInfo i : ewi.listSources()) {
+            if (i.getId() == ewi.deviceId()) continue;
+            labels.add((EwiBridge.looksLikeEwi(i) ? "🎷 " : "USB: ") + MidiHub.nameOf(i));
+            acts.add(() -> ewi.open(i));
+        }
+        if (labels.isEmpty()) {
+            new AlertDialog.Builder(this)
+                    .setTitle("No veo ningún EWI")
+                    .setMessage("Conecta el EWI USB al teléfono con un cable USB-C OTG (el teléfono "
+                            + "tiene que hacer de host y darle corriente). Si el EWI enciende pero no "
+                            + "aparece, prueba otro adaptador OTG. Al enchufarlo se conecta solo.")
+                    .setPositiveButton("Vale", null)
+                    .show();
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("¿Qué controlador toca?")
+                .setItems(labels.toArray(new String[0]), (d, w) -> acts.get(w).run())
+                .setNegativeButton("Cerrar", null)
+                .show();
+    }
+
+    private void showEwiSettings() {
+        ScrollView sv = new ScrollView(this);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(18), dp(6), dp(18), dp(6));
+        sv.addView(box);
+
+        String[] chs = new String[16];
+        for (int i = 0; i < 16; i++) chs[i] = i < 6 ? "Canal " + (i + 1) + " = pista T" + (i + 1) + " del FM-1"
+                : "Canal " + (i + 1);
+        box.addView(dlgLabel("Qué pista del FM-1 toca el EWI"));
+        box.addView(spinner(chs, ewi.channel, pos -> {
+            ewi.releaseNotes();
+            ewi.channel = pos;
+        }));
+
+        box.addView(dlgLabel("El soplido controla"));
+        box.addView(spinner(EwiBridge.DEST_NAMES, ewi.dest, pos -> ewi.dest = pos));
+
+        CheckBox bright = new CheckBox(this);
+        bright.setText("El soplido también abre el brillo (CC74)");
+        bright.setTextColor(0xFFFFFFFF);
+        bright.setChecked(ewi.alsoBright);
+        bright.setOnCheckedChangeListener((b, c) -> ewi.alsoBright = c);
+        box.addView(bright);
+
+        slider(box, "Fuerza del soplido (ganancia)", 50, 300, ewi.gain, p -> p + "%", p -> ewi.gain = p);
+        slider(box, "Mínimo mientras soplas", 0, 80, ewi.floor, p -> "" + p, p -> ewi.floor = p);
+        slider(box, "Transponer", -24, 24, ewi.transpose,
+                p -> (p > 0 ? "+" : "") + p + " semitonos" + (p % 12 == 0 && p != 0 ? " (" + (p / 12) + " oct)" : ""),
+                p -> {
+                    ewi.releaseNotes();
+                    ewi.transpose = p;
+                });
+
+        box.addView(dlgLabel("Fuerza de cada nota (velocity)"));
+        box.addView(spinner(EwiBridge.VEL_NAMES, ewi.velMode, pos -> ewi.velMode = pos));
+
+        CheckBox bend = new CheckBox(this);
+        bend.setText("Pasar el pitch bend del EWI (Skiff: ±2 semitonos)");
+        bend.setTextColor(0xFFFFFFFF);
+        bend.setChecked(ewi.passBend);
+        bend.setOnCheckedChangeListener((b, c) -> ewi.passBend = c);
+        box.addView(bend);
+
+        CheckBox auto = new CheckBox(this);
+        auto.setText("Conectar solo al enchufar el EWI");
+        auto.setTextColor(0xFFFFFFFF);
+        auto.setChecked(ewi.autoConnect);
+        auto.setOnCheckedChangeListener((b, c) -> ewi.autoConnect = c);
+        box.addView(auto);
+
+        TextView help = new TextView(this);
+        help.setText("Consejo: con «CC11 Expresión» el volumen de la pista sigue tu soplido. "
+                + "Si prefieres otro parámetro, elige «CC2 tal cual» y usa MIDI LEARN en el FM-1.");
+        help.setTextSize(12);
+        help.setTextColor(0xFF8A8AA0);
+        help.setPadding(0, dp(10), 0, 0);
+        box.addView(help);
+
+        stylize(box);
+        new AlertDialog.Builder(this)
+                .setTitle("Ajustes EWI")
+                .setView(sv)
+                .setPositiveButton("Listo", null)
+                .setOnDismissListener(d -> {
+                    ewi.save(prefs());
+                    updateStatus();
+                })
+                .show();
+    }
+
     // ------------------------------------------------------------ connect dialog
 
     @SuppressLint("MissingPermission")
@@ -1409,6 +1562,7 @@ public class MainActivity extends Activity {
             acts.add(() -> hub.close(o));
         }
         for (final MidiDeviceInfo i : hub.listDevices()) {
+            if (i.getId() == ewi.deviceId()) continue; // the EWI is an input, not a destination
             labels.add("USB / sistema: " + MidiHub.nameOf(i));
             acts.add(() -> hub.openInfo(i));
         }
