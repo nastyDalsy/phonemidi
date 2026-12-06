@@ -24,6 +24,8 @@ public class Core {
     public final Context app;
     public final SensorEngine eng;
     public final MidiHub hub;
+    /** Wind controller (EWI USB) in → translated MIDI out. Works even when sensors are stopped. */
+    public final EwiBridge ewi;
     public final ArrayList<Mapping> maps = new ArrayList<>();
     public final Melody melody = new Melody();
     public final HashSet<Integer> held = new HashSet<>();
@@ -45,10 +47,14 @@ public class Core {
     private Core(Context c) {
         app = c;
         eng = new SensorEngine(c);
-        hub = new MidiHub(c, () -> ui.post(() -> {
+        Runnable notify = () -> ui.post(() -> {
             Runnable r = onHubChanged;
             if (r != null) r.run();
-        }));
+        });
+        hub = new MidiHub(c, notify::run);
+        ewi = new EwiBridge(c, hub, notify);
+        ewi.load(c.getSharedPreferences("phonemidi", Context.MODE_PRIVATE));
+        ewi.autoFind();
     }
 
     public boolean isRunning() {
@@ -72,6 +78,7 @@ public class Core {
     public static synchronized void shutdown() {
         if (inst == null) return;
         inst.stop();
+        inst.ewi.shutdown();
         inst.hub.shutdown();
         inst = null;
     }

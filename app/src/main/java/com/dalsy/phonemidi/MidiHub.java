@@ -54,7 +54,7 @@ public class MidiHub {
         ble.onIn = m -> { Consumer<byte[]> cb = onIn; if (cb != null) cb.accept(m); };
     }
 
-    public void send(byte[] msg) {
+    public synchronized void send(byte[] msg) {
         ble.send(msg);
         for (Out o : outs) {
             try {
